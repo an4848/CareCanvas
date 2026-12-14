@@ -1,0 +1,2 @@
+-r ocr/requirements-api.txt
+ddgs==9.16.1

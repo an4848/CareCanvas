@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CareCanvas | OCR review</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1100px;padding:4vw;background:#f4f7f5;color:#193839;font:16px/1.5 system-ui}header,nav{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}a{color:#126562}h1{font-size:clamp(26px,4vw,42px);letter-spacing:-1px;margin:28px 0 5px}p{margin:8px 0 20px}main{display:grid;grid-template-columns:2fr 3fr;gap:18px}section{background:white;border:1px solid #dfe8e4;padding:22px;border-radius:18px;min-width:0;overflow-wrap:anywhere}button,::file-selector-button{border:0;background:#145d58;color:white;border-radius:8px;padding:12px;font-weight:650;cursor:pointer}button:disabled{opacity:.45}input,img{max-width:100%}img{margin:16px auto;max-height:54vh;display:block}label,small{display:block;margin:15px 0}small{color:#586666}pre{white-space:pre-wrap;font:14px/1.65 monospace;overflow-wrap:anywhere}article{border-top:1px solid #dee8e1;padding:12px 0}strong{color:#8a4b12}h2{margin:0;font-size:19px}@media(max-width:740px){main{grid-template-columns:1fr}}
+</style>
+<header><b>CareCanvas &nbsp; / &nbsp; Developer demo</b><a href="/docs">API docs</a></header>
+<h1>Review a transcription</h1><p>Check each line against the original. All results are unverified and playback is disabled.</p>
+<main><section><input type="file" aria-label="Choose an image" id="file" accept=".png,.webp,.jpg,.jpeg,.bmp">
+<img id="photo" alt="" hidden>
+<label><input type="checkbox" id="cloud" disabled> This page is fictional. Send its full image and box coordinates to Google Gemini.</label>
+<small id="mode">Checking server…</small>
+<button id="run" disabled>Run local OCR</button></section>
+<section><nav><h2>Review draft</h2><a id="save" hidden download="carecanvas-draft.json">Download JSON</a></nav><p role="status" id="info">Choose an image to start.</p><div id="rows"></div></section></main>
+<script>
+const $=id=>document.getElementById(id), file=$('file'), cloud=$('cloud'), run=$('run'), save=$('save');
+let configured=false;
+function clearDraft(){if(save.hasAttribute('href')) URL.revokeObjectURL(save.href);save.removeAttribute('href');save.hidden=true;$('rows').replaceChildren();$('info').textContent='Ready for a new scan.';run.textContent=cloud.checked?'Run OCR + Gemini':'Run local OCR'}
+fetch('/health').then(r=>r.json()).then(d=>{configured=d.gemini_configured;cloud.disabled=!configured;$('mode').textContent=configured?'Leave unchecked to keep the image local.':'Local only. Restart with a Gemini key to enable cloud extraction.'}).catch(()=>$('mode').textContent='Server unavailable.')
+file.onchange=()=>{cloud.checked=false;clearDraft();const f=file.files[0];const img=$('photo');if(img.src)URL.revokeObjectURL(img.src);img.removeAttribute('src');if(f)img.src=URL.createObjectURL(f);run.disabled=!f;img.hidden=!f}
+cloud.onchange=clearDraft;
+function add(parent,tag,value){const n=document.createElement(tag);n.textContent=value;parent.append(n);return n}
+run.onclick=async()=>{
+ clearDraft();file.disabled=run.disabled=cloud.disabled=true;
+ $('info').textContent='Reading the page on CPU. This can take a minute or more…';
+ try{
+ let form=new FormData();form.append('file',file.files[0]);if(cloud.checked)form.append('fictional_demo','true');
+ const res=await fetch(cloud.checked?'/extract':'/ocr',{method:'POST',body:form});const d=await res.json();
+ if(!res.ok)throw Error(d.detail||'Request failed');
+ $('info').textContent=cloud.checked?d.medicines.length+' draft rows. Check for omissions.':d.lines.length+' OCR lines detected.';
+ for(const [i,m] of (d.medicines||[]).entries()){
+ const a=add($('rows'),'article','');add(a,'b','Row '+(i+1));add(a,'pre','EasyOCR   '+(m.raw_ocr||'No linked line')+'\nGemini    '+m.image_transcription);
+ for(const [k,v] of Object.entries(m))if(v?.gemini_candidate)add(a,'div',k.replaceAll('_',' ')+' — '+v.gemini_candidate);
+ add(a,'strong',m.review_reasons.join(' · ')||'Review required');}
+ if(d.unassigned_lines?.length){add($('rows'),'b','Unassigned OCR lines');add($('rows'),'pre',d.unassigned_lines.map(l=>l.line+'  '+l.text).join('\n'))}
+ add($('rows'),'b','Full local transcript');add($('rows'),'pre',d.ocr_text||'No text detected');
+ save.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));save.hidden=false;
+ }catch(e){$('info').textContent=e.message}finally{file.disabled=run.disabled=false;cloud.disabled=!configured}
+}
+</script></html>

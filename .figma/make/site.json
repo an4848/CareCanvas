@@ -1,0 +1,10 @@
+{
+  "description": "Helps patients who cannot read follow pharmacist-verified medication plans through pictures, animations, and spoken guidance, with tools for caregivers and pharmacists.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
