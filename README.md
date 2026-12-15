@@ -3,6 +3,8 @@
 **[Open the live demo](https://carecanvas-1.onrender.com/)** 
 
 Demo Link: https://carecanvas-1.onrender.com/
+
+
 CareCanvas turns a prescription into a visual, spoken medicine routine. It is designed for people who find written instructions difficult to follow, including older adults and people with limited reading skills.
 
 A caregiver or reviewer checks the extracted details before they appear in the patient's schedule. The patient can then recognize a medicine by its packet, watch an animation and replay instructions in English, Hindi or Tamil.
