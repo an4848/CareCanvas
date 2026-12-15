@@ -1,0 +1,419 @@
+.care.visual main,
+.care.visual header > div {
+  width: min(96%, 720px);
+  padding-inline: 6px;
+}
+.visual main {
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+}
+.visual header {
+  padding-top: env(safe-area-inset-top);
+}
+.care.visual button,
+.care.visual .pick,
+.care.visual .icon {
+  padding: 6px;
+  min-width: 54px;
+  min-height: 56px;
+}
+.care.visual .icon,
+.care.visual .brand {
+  width: clamp(54px, 14vw, 68px);
+  height: clamp(56px, 14vw, 68px);
+  border-radius: 50%;
+  padding: 0;
+}
+.visual .bell i {
+  position: absolute;
+  right: 1px;
+  top: 0;
+  width: 17px;
+  height: 17px;
+  background: #c24133;
+  border-radius: 50%;
+  border: 2px solid var(--paper);
+  pointer-events: none;
+}
+.visual .actions,
+.visual .signals,
+.visual .sequence,
+.visual .quantity {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2vw, 16px);
+}
+.visual .actions > button:not(.icon) {
+  flex: 1;
+}
+.visual .faces,
+.visual .dayGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 3vw, 20px);
+  margin-top: 16px;
+}
+.visual .faceCard,
+.visual .medicineRow,
+.visual .visualRow,
+.visual .dayTile {
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 26px;
+  box-shadow: 0 4px 9px #163c3010;
+}
+.visual .faceCard {
+  padding: 6px 4px 12px;
+}
+.visual .faceCard > button {
+  width: 100%;
+  background: none;
+  margin-bottom: 6px;
+}
+:is(.visual, .smallFace, .carePortrait) .portrait {
+  display: grid;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  place-items: center;
+  object-fit: cover;
+}
+:is(.visual, .smallFace, .carePortrait) .portrait > img,
+:is(.visual, .smallFace, .carePortrait) .portrait > svg:first-child {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+:is(.visual, .smallFace, .carePortrait) .portrait > svg + svg {
+  position: absolute;
+  bottom: 2%;
+  right: 12%;
+  background: white;
+  border-radius: 50%;
+  padding: 3px;
+  width: 34%;
+  height: auto;
+}
+.visual .identity button:first-child {
+  max-width: clamp(86px, 25vw, 142px);
+  border-radius: 50%;
+}
+.visual .identity {
+  justify-content: space-evenly;
+  margin: 8px 0 18px;
+}
+.visual .identity .icon {
+  width: clamp(54px, 16vw, 82px);
+  height: clamp(56px, 16vw, 82px);
+}
+.care.visual .dayTile {
+  padding: 0;
+  overflow: hidden;
+  flex-direction: column;
+  gap: 0;
+  justify-content: flex-start;
+}
+.visual .dayTile > svg {
+  width: 100%;
+  height: clamp(100px, 31vw, 210px);
+}
+.visual .signals {
+  flex-wrap: wrap;
+  padding: 9px 2px;
+  gap: 4px;
+  flex: 1;
+}
+.visual .signal {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  padding: 4px;
+  background: var(--shade);
+}
+.visual .signal.due {
+  background: #ffe1a0;
+  color: #6b3a02;
+}
+.visual .signal.finished {
+  background: #21634e;
+  color: white;
+}
+.visual .signal.warning,
+.visual .confirmAction button:nth-child(2) {
+  background: var(--soft);
+  color: var(--danger);
+}
+.visual .dayTile.current,
+.visual .medicineRow[aria-pressed="true"] {
+  outline: 4px solid var(--primary);
+  outline-offset: 0;
+}
+.visual .periodTop > svg,
+.visual .visualRow > svg:first-child[viewBox="0 0 400 240"] {
+  width: min(42%, 170px);
+  border-radius: 18px;
+}
+.visual .periodTop {
+  justify-content: space-between;
+}
+.care.visual .medicineRow,
+.care.visual .visualRow {
+  width: 100%;
+  margin: 14px 0;
+  padding: 10px;
+  justify-content: space-around;
+}
+.care.visual .medicineRow[aria-pressed="true"] {
+  color: var(--fg);
+  background: var(--paper);
+}
+.visual .packetImage {
+  width: 50%;
+  max-width: 265px;
+}
+.visual .packetImage,
+.visual .packetStage {
+  position: relative;
+}
+.visual .referenceMark {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  background: #fff2cc;
+  border-radius: 50%;
+  padding: 3px;
+}
+.visual .details {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.visual .sequence,
+.visual .quantity {
+  min-width: 0;
+  gap: 2px;
+  max-width: 100%;
+}
+.visual .quantity {
+  flex-wrap: wrap;
+}
+.visual .details .quantity svg {
+  max-width: 100%;
+  height: auto;
+}
+.visual .details .sequence > svg {
+  flex-shrink: 0;
+  max-width: 33%;
+  height: auto;
+}
+.visual .details .sequence > svg[viewBox="0 0 24 24"] {
+  width: 21%;
+}
+.visual .show,
+.care.visual .show:has(.packetStage) {
+  height: clamp(330px, 49dvh, 470px);
+  margin: 12px 0;
+}
+.visual .show .frame {
+  bottom: calc(50% - 170px);
+  transform: scale(0.76);
+}
+.visual .controls {
+  right: 12px;
+  bottom: 8px;
+}
+.visual .packetStage {
+  margin-bottom: 64px;
+  height: calc(100% - 88px);
+}
+.visual .bigDose {
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.visual .bigDose .sequence,
+.visual .bigDose > .quantity {
+  transform: scale(1.85);
+  max-width: 182px;
+}
+.visual .win .logo {
+  width: min(72vw, 320px);
+  height: auto;
+}
+.visual .captureBox,
+.visual .visualPrefs {
+  max-width: 450px;
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+}
+.visual .captureBox > *:not(.portrait, .subject, .icon),
+.visual .visualPrefs > * {
+  width: 100%;
+}
+.visual .captureBox .portrait,
+.visual .captureBox .subject {
+  width: min(68vw, 260px);
+  justify-items: center;
+}
+.visual .captureBox:has(video) .subject,
+.visual .captureBox:has(video) > .pick,
+.visual .captureBox:has(video) > .icon {
+  display: none !important;
+}
+.visual .captureBox .row {
+  justify-content: center;
+}
+.visual .captureBox button:not(.icon) svg,
+.visual .pick svg {
+  width: 56px;
+  height: 56px;
+}
+.visual .captureBox .preview {
+  object-fit: contain;
+  max-height: 48dvh;
+}
+.visual .visualPrefs .portrait {
+  max-width: 110px;
+}
+.visual .visualPrefs button {
+  min-height: 80px;
+}
+.visual :is(button, a, .pick):focus-visible {
+  outline: 4px solid #dc8127;
+  outline-offset: 3px;
+}
+@media (max-width: 360px), (max-height: 760px) {
+  .visual .show .frame {
+    transform: scale(0.64);
+  }
+}
+@media (min-width: 650px) {
+  .visual .faces:has(> :nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .visual * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .visual .win i {
+    display: none;
+  }
+}
+.visual .quantity svg {
+  flex-shrink: 1;
+}
+.visual .details .quantity {
+  justify-content: center;
+}
+.visual .details .sequence:has(.quantity > :nth-child(2)) {
+  flex-direction: column;
+}
+.visual .details .sequence:has(.quantity > :nth-child(2)) > svg[viewBox="0 0 24 24"] {
+  transform: rotate(90deg);
+}
+.visual .bigDose .sequence:has(.quantity > :nth-child(3)) {
+  transform: scale(1.45);
+}
+.visual .dayTile > svg {
+  display: block;
+}
+.visual .faceCard > .actions .icon:hover {
+  background: var(--shade);
+}
+.care .smallFace {
+  width: 62px;
+  flex: none;
+}
+.care .carePortrait {
+  width: 190px;
+  margin-bottom: 15px;
+}
+.carePortrait .portrait {
+  max-width: 100px;
+}
+.visual .faceCard > button,
+.visual .identity button:first-child,
+.visual .rxFaces button {
+  flex-direction: column;
+  border-radius: 20px;
+  gap: 6px;
+}
+.personName,
+.medicineName {
+  display: block;
+  text-align: center;
+  line-height: 1.2;
+  font-weight: 750;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.personName {
+  font-size: clamp(16px, 4vw, 20px);
+}
+.medicineName {
+  font-size: clamp(18px, 5vw, 24px);
+}
+.visual .details {
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+}
+.visual .helpFaces {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.visual .helpFaces > a,
+.visual .helpFaces > button {
+  display: flex;
+  flex: 1 1 125px;
+  max-width: 220px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  color: var(--fg);
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 24px;
+  padding: 8px;
+  gap: 8px;
+}
+.callPhoto {
+  display: block;
+  position: relative;
+  width: clamp(86px, 25vw, 128px);
+}
+.callPhoto i {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: -3px;
+  bottom: 0;
+  background: #21634e;
+  color: white;
+  border: 3px solid var(--paper);
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+}
+.rxFaces {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.visual .rxFaces button {
+  justify-content: flex-start;
+}
+.visual .visualPrefs button:has(.portrait) {
+  flex-wrap: wrap;
+}

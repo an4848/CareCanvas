@@ -46,19 +46,22 @@ export function Inbox() {
   const { db, c, r, p, t, go, save } = useCare(),
     doctor = r.role === "pharmacist";
   const [filter, f] = useState("All");
+  const [selected, select] = useState("");
+  const people = db.patients.filter((y) => doctor || y.links.includes(c?.id));
   const rows = db.rx
     .filter((x) =>
       p
         ? x.pid === p.id
         : doctor || db.patients.some((y) => y.id === x.pid && y.links.includes(c?.id)),
     )
+    .filter((x) => p || !selected || x.pid === selected)
     .reverse()
     .sort((a, b) => b.at - a.at);
   const list = rows.filter(
     (x) =>
       filter === "All" ||
       (filter === "Pending"
-        ? x.status.startsWith("Waiting")
+        ? x.status === "Uploaded" || x.status.startsWith("Waiting")
         : filter === "Under review"
           ? ["Changes made", "Under review"].includes(x.status)
           : filter === x.status),
@@ -69,6 +72,19 @@ export function Inbox() {
     <>
       <h1>{t(doctor ? "Prescription review" : "Prescriptions")}</h1>
       {p && <h2>{p.name}</h2>}
+      {!p && (
+        <div className="row wrap">
+          {people.map((y) => (
+            <button
+              key={y.id}
+              aria-pressed={selected === y.id}
+              onClick={() => select(selected === y.id ? "" : y.id)}
+            >
+              {y.name}
+            </button>
+          ))}
+        </div>
+      )}
       {!doctor && (
         <button className="primary" onClick={() => go("upload")}>
           ＋ {t("Upload Prescription")}
@@ -87,6 +103,8 @@ export function Inbox() {
           key={x.id}
           className="panel open"
           onClick={() => {
+            if ((doctor || c) && x.status === "Uploaded")
+              return go("upload", { pid: x.pid, id: x.id });
             if ((doctor || c) && x.status.startsWith("Waiting"))
               save((b) => {
                 const index = b.rx.findIndex((y) => y.id === x.id);
@@ -116,7 +134,7 @@ export function Inbox() {
   );
 }
 export function Upload() {
-  const { db, p, c, t, save, go, back } = useCare(),
+  const { db, p, c, t, save, go, back, r } = useCare(),
     patients = db.patients.filter((x) => (p ? x.id === p.id : x.links.includes(c.id)));
   const [pid, choose] = useState(patients[0]?.id),
     [file, pick] = useState<File>(),
@@ -127,6 +145,24 @@ export function Upload() {
     [busy, wait] = useState(false),
     [error, fail] = useState(false),
     [checked, verify] = useState(false);
+  const queued = db.rx.find((x) => x.pid === p?.id && x.id === r.id && x.status === "Uploaded");
+  useEffect(() => {
+    if (!queued) return;
+    let active = true;
+    photo(queued.image)
+      .then((f) => {
+        if (active) {
+          if (f) pick(f);
+          else fail(true);
+        }
+      })
+      .catch(() => {
+        if (active) fail(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [queued?.image]);
   const ctrl = useRef<AbortController | null>(null);
   useEffect(() => {
     const u = file ? URL.createObjectURL(file) : "";
@@ -157,14 +193,32 @@ export function Upload() {
         );
         const x = prescription(
           pid,
-          draft.prescription_id,
+          queued?.image || draft.prescription_id,
           draft.raw_text + (draft.raw_text !== text ? "\n→\n" + text : ""),
           items,
-          (c || p).name,
+          c?.name || t("Pharmacist / Doctor"),
         );
-        await photo(x.image, file);
+        if (queued) {
+          x.id = queued.id;
+          x.at = queued.at;
+          x.events = [...queued.events, ...x.events.slice(1)];
+        } else await photo(x.image, file);
         if (controller.signal.aborted) return;
-        save((b) => b.rx.push(x));
+        if (
+          !save((b) => {
+            if (!queued) {
+              b.rx.push(x);
+              return;
+            }
+            const index = b.rx.findIndex(
+              (a) => a.id === queued.id && a.status === "Uploaded" && a.pid === pid,
+            );
+            if (index < 0 || (c && !b.patients.some((a) => a.id === pid && a.links.includes(c.id))))
+              throw Error();
+            b.rx[index] = x;
+          })
+        )
+          return;
         go("review", { pid, id: x.id });
       }
     } catch {
@@ -184,7 +238,9 @@ export function Upload() {
   return (
     <>
       <h1>{t("Upload Prescription")}</h1>
-      {!pid ? (
+      {r.id && !queued ? (
+        <button onClick={back}>{t("Back")}</button>
+      ) : !pid ? (
         t("Add patient")
       ) : (
         <>
@@ -198,7 +254,15 @@ export function Upload() {
               ))}
             </select>
           </label>
-          {!file ? (
+          {!file && queued ? (
+            <p role="status">
+              {t(
+                error
+                  ? "Could not process. Check the image, API keys and servers, then retry."
+                  : "Processing…",
+              )}
+            </p>
+          ) : !file ? (
             <>
               <div className="show">
                 <StageArt i={0} />
@@ -272,10 +336,28 @@ export function Upload() {
                   </button>
                 </>
               )}
-              <button onClick={reset}>{t("Choose again")}</button>
+              {!queued && <button onClick={reset}>{t("Choose again")}</button>}
             </>
           )}
         </>
+      )}
+      {queued && !busy && (
+        <button
+          className="danger"
+          onClick={() => {
+            if (!confirm(t("Delete prescription?"))) return;
+            if (
+              save((b) => {
+                b.rx = b.rx.filter(
+                  (y) => y.id !== queued.id || y.pid !== pid || y.status !== "Uploaded",
+                );
+              })
+            )
+              back();
+          }}
+        >
+          {t("Delete prescription")}
+        </button>
       )}
       <button onClick={back}>{t("Cancel")}</button>
     </>

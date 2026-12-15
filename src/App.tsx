@@ -9,8 +9,11 @@ import { Profiles, Editor, Dashboard, Management, DrugEditor, Schedule } from ".
 import { Patient, Period } from "./care/Patient";
 import { Inbox, Upload, Review } from "./care/Review";
 import "./care/style.css";
+import { PatientSpace, CarePhoto } from "./care/PatientSpace";
+import "./care/visual.css";
 const screens = {
   roles: Roles,
+  carePhoto: CarePhoto,
   settings: Settings,
   profiles: Profiles,
   edit: Editor,
@@ -54,6 +57,9 @@ function Care() {
     try {
       localStorage.setItem(key, JSON.stringify(next));
       set(next);
+      for (const patient of [...db.patients, ...db.carers])
+        if (![...next.patients, ...next.carers].some((y) => y.id === patient.id))
+          void photo("profile/" + patient.id, undefined, true).catch(() => {});
       for (const x of db.rx) {
         if (next.rx.some((y) => y.id === x.id)) continue;
         if (x.image) void photo(x.image, undefined, true).catch(() => {});
@@ -61,8 +67,11 @@ function Care() {
           void photo("packet/" + item.id, undefined, true).catch(() => {});
       }
     } catch {
-      alert(t("Storage full"));
+      if (r.role === "patient") window.dispatchEvent(new Event("patient-storage-error"));
+      else alert(t("Storage full"));
+      return false;
     }
+    return true;
   }
   useEffect(() => {
     const timer = setTimeout(() => start(false), 3000),
@@ -109,53 +118,69 @@ function Care() {
     (p && c && !p.links.includes(c.id));
   return (
     <Context.Provider
-      value={{ db, p, c, d, r, save, go, home, back, t, say: (m) => speech(db, m) }}
+      value={{
+        db,
+        p,
+        c,
+        d,
+        r,
+        save,
+        go,
+        home,
+        back,
+        t,
+        say: (m) => speech(db, m, false, r.role === "patient"),
+      }}
     >
-      <div className={"care " + db.prefs.theme}>
-        <header>
-          <div className="row">
-            <button className="brand" onClick={home}>
-              <Logo />
-              CareCanvas
-            </button>
+      {r.role === "patient" ? (
+        <PatientSpace key={stack.length + r.page} invalid={!!invalid} />
+      ) : (
+        <div className={"care " + db.prefs.theme}>
+          <header>
             <div className="row">
-              {(p || c) && (
-                <div className="bell">
-                  <Icon
-                    n="bell"
-                    label={t("Alerts")}
-                    click={() => r.page !== "alerts" && go("alerts")}
-                  />
-                  {alerts.length > 0 && <span role="status">{alerts.length}</span>}
-                </div>
-              )}
-              <Icon
-                n="settings"
-                label={t("Settings")}
-                click={() => (r.page === "settings" ? back() : go("settings"))}
-              />
-              <Icon
-                n="doc"
-                label={t("Prescriptions")}
-                click={() => {
-                  if (!r.role) go("roles", { id: "rx" });
-                  else if (r.page !== "inbox") go("inbox");
-                  else back();
-                }}
-              />
+              <button className="brand" onClick={home}>
+                <Logo />
+                CareCanvas
+              </button>
+              <div className="row">
+                {(p || c) && (
+                  <div className="bell">
+                    <Icon
+                      n="bell"
+                      label={t("Alerts")}
+                      click={() => r.page !== "alerts" && go("alerts")}
+                    />
+                    {alerts.length > 0 && <span role="status">{alerts.length}</span>}
+                  </div>
+                )}
+                <Icon
+                  n="settings"
+                  label={t("Settings")}
+                  click={() => (r.page === "settings" ? back() : go("settings"))}
+                />
+                <Icon
+                  n="doc"
+                  label={t("Prescriptions")}
+                  click={() => {
+                    if (!r.role) go("roles", { id: "rx" });
+                    else if (r.page !== "inbox") go("inbox");
+                    else back();
+                  }}
+                />
+              </div>
             </div>
-          </div>
-        </header>
-        <main tabIndex={-1} key={stack.length + r.page} className={"enter " + r.page}>
-          {stack.length > 1 && (
-            <button className="back" onClick={back}>
-              <Ic n="left" s={20} />
-              {t("Back")}
-            </button>
-          )}
-          {invalid ? <button onClick={home}>{t("Choose a profile")}</button> : <Screen />}
-        </main>
-      </div>
+          </header>
+          <main tabIndex={-1} key={stack.length + r.page} className={"enter " + r.page}>
+            {stack.length > 1 && (
+              <button className="back" onClick={back}>
+                <Ic n="left" s={20} />
+                {t("Back")}
+              </button>
+            )}
+            {invalid ? <button onClick={home}>{t("Choose a profile")}</button> : <Screen />}
+          </main>
+        </div>
+      )}
     </Context.Provider>
   );
 }

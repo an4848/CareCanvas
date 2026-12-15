@@ -1,86 +1,181 @@
 import { useState, useEffect, useCallback } from "react";
 import { Packet } from "./Packet";
 import { amount, displayAmount } from "./prefill";
-import { Ic, Scene, Companion } from "../art";
+import { Ic, Person, Sym, Scene, Companion, Meal, Dose } from "../art";
 import { StoryFrame } from "../patient2";
-import { type Drug, art, periods, minute, nowMin, date, status, scheduled, log } from "./model";
-import { useCare, describe, Icon, Badge, windowLabel, Logo } from "./common";
+import {
+  type Profile,
+  type Drug,
+  art,
+  periods,
+  minute,
+  nowMin,
+  date,
+  status,
+  scheduled,
+  log,
+} from "./model";
+import { useCare, describe, Icon, windowLabel, Logo } from "./common";
 import { translate } from "./languages";
-const scenes = ["morning", "afternoon", "evening", "night"] as const;
+import { photo } from "./api";
+export const scenes = ["morning", "afternoon", "evening", "night"] as const;
+export function Face({ patient }: { patient: Profile }) {
+  const { db } = useCare();
+  const [url, set] = useState("");
+  useEffect(() => {
+    let active = true,
+      link = "";
+    photo("profile/" + patient.id)
+      .then((file) => {
+        if (active && file) {
+          link = URL.createObjectURL(file);
+          set(link);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      URL.revokeObjectURL(link);
+    };
+  }, [patient.id]);
+  const carer = db.carers.some((x) => x.id === patient.id);
+  const index = (carer ? db.carers : db.patients).findIndex((x) => x.id === patient.id) % 5;
+  return (
+    <span
+      className="portrait"
+      style={{ background: ["#ffdfaa", "#c4e3fa", "#eddcfa", "#c4eed5", "#ffd4ca"][index] }}
+    >
+      {url ? (
+        <img alt="" src={url} onError={() => set("")} />
+      ) : (
+        <>
+          <Person kind={carer ? "caregiver" : "patient"} s={220} />
+          <Sym k={["flower", "butterfly", "star", "leaf", "circle"][index]} />
+        </>
+      )}
+    </span>
+  );
+}
+
 export function Patient() {
   const { db, p, d, go, t, say } = useCare(),
     v = (s: string) => translate(db.prefs.voice, s);
   const active = p.times.findIndex(([a, b]) => nowMin(d) >= minute(a) && nowMin(d) < minute(b));
-  const phone = db.carers.find((x) => x.id === p.primary)?.phone;
+  const carers = db.carers
+    .filter((c) => p.links.includes(c.id))
+    .sort((a, b) => Number(b.id === p.primary) - Number(a.id === p.primary));
+  const [absent, missing] = useState(false);
   function call(n: string, num?: string) {
     const label = t(n === "phone" ? "Call caregiver" : "Call pharmacy");
     return num ? (
-      <a className={"icon " + n} title={label} aria-label={label} href={"tel:" + num}>
-        <Ic n={n} />
+      <a className={"icon " + n} aria-label={label} href={"tel:" + num}>
+        <Ic n={n} s={38} />
       </a>
     ) : (
-      <Icon n={n} label={label} click={() => alert(t("Contact not added yet"))} />
+      <Icon
+        n={n}
+        label={label}
+        click={() => {
+          missing(true);
+          say(v("Contact not added yet"));
+        }}
+      />
     );
   }
   return (
     <>
-      <div className="row between">
-        <h1>{p.name}</h1>
-        <div className="row">
-          <Icon
-            n="speaker"
-            label={t("Listen")}
-            click={() =>
-              say(
-                periods
-                  .map((x, s) =>
-                    [
-                      v(x),
-                      windowLabel(p, s),
-                      ...scheduled(db, p, d, s).map(
-                        (m) => m.name + " " + v(status(db, p, m, s, d)),
-                      ),
-                    ].join(", "),
-                  )
-                  .join(". "),
-              )
-            }
-          />
-          {call("phone", phone)}
-          {call("cross", p.hospital)}
-        </div>
+      <div className="actions identity">
+        <button aria-label={p.name} onClick={() => go("portrait")}>
+          <Face patient={p} />
+          <b className="personName">{p.name}</b>
+        </button>
+        <Icon
+          n="speaker"
+          label={t("Listen")}
+          click={() =>
+            say(
+              periods
+                .map((x, s) =>
+                  [
+                    v(x),
+                    windowLabel(p, s),
+                    ...scheduled(db, p, d, s).map((m) => m.name + " " + v(status(db, p, m, s, d))),
+                  ].join(", "),
+                )
+                .join(". "),
+            )
+          }
+        />
+
+        {call("cross", p.hospital)}
       </div>
-      <p>
-        {t("Today")} ·{" "}
-        {d.toLocaleDateString(document.documentElement.lang + "-IN", {
-          weekday: "long",
-          day: "numeric",
-          month: "long",
+      <div className="helpFaces">
+        {carers.map((c) => {
+          const content = (
+            <>
+              <span className="callPhoto">
+                <Face patient={c} />
+                <i>
+                  <Ic n="phone" s={23} />
+                </i>
+              </span>
+              <b className="personName">{c.name}</b>
+            </>
+          );
+          const label = t("Call caregiver") + " " + c.name;
+          return c.phone ? (
+            <a key={c.id} aria-label={label} href={"tel:" + c.phone}>
+              {content}
+            </a>
+          ) : (
+            <button
+              key={c.id}
+              aria-label={label}
+              onClick={() => {
+                missing(true);
+                say(v("Contact not added yet"));
+              }}
+            >
+              {content}
+            </button>
+          );
         })}
-      </p>
-      <div className="tiles">
+      </div>
+      {absent && (
+        <button
+          className="wide warning"
+          aria-label={t("Contact not added yet")}
+          onClick={() => missing(false)}
+        >
+          <Ic n="phone" s={46} />
+          <Ic n="x" s={44} />
+        </button>
+      )}
+      <div className="dayGrid">
         {periods.map((name, s) => {
           const states = scheduled(db, p, d, s).map((m) => status(db, p, m, s, d)),
             done = states.filter((x) => x.startsWith("Taken")).length;
           return (
             <button
               key={s}
-              className={"tile " + (active === s ? "current" : active >= 0 ? "dim" : "")}
+              aria-label={t(name)}
+              aria-description={
+                windowLabel(p, s) +
+                " " +
+                (states.length ? states.map(t).join(", ") : t("No medicines"))
+              }
+              aria-current={active === s ? "time" : undefined}
+              className={"dayTile " + (active === s ? "current" : "")}
               onClick={() => go("period", { s })}
             >
               <Scene t={scenes[s]} />
-              <span className="tileInfo">
-                <b>{t(name)}</b>
-                <small>{windowLabel(p, s)}</small>
-                {states.length ? (
-                  <Badge state={states.find((x) => !x.startsWith("Taken")) || "Taken"} />
+              <span className="signals">
+                {!states.length ? (
+                  <Signal state="empty" />
+                ) : done === states.length ? (
+                  <Signal state="Taken" />
                 ) : (
-                  <small>{t("No medicines")}</small>
-                )}
-                {!!states.length && (
-                  <small>
-                    {done}/{states.length}
-                  </small>
+                  states.map((state, i) => <Signal state={state} key={i} />)
                 )}
               </span>
             </button>
@@ -88,6 +183,98 @@ export function Patient() {
         })}
       </div>
     </>
+  );
+}
+export function Signal({ state }: { state: string }) {
+  const { t } = useCare();
+  const good = state.startsWith("Taken") || state === "Approved",
+    bad = state === "Missed" || state === "Rejected";
+  return (
+    <span
+      role="img"
+      aria-label={t(state === "empty" ? "No medicines" : state)}
+      className={
+        "signal " + (good ? "finished" : bad ? "warning" : state === "Due now" ? "due" : "")
+      }
+    >
+      <Ic
+        n={
+          good
+            ? "check"
+            : state === "Rejected"
+              ? "x"
+              : bad
+                ? "warn"
+                : state === "Due now"
+                  ? "bell"
+                  : state === "empty"
+                    ? "dash"
+                    : "clock"
+        }
+        s={34}
+      />
+    </span>
+  );
+}
+function Quantity({ m }: { m: Drug }) {
+  const q = amount(m.quantity);
+  const { t } = useCare();
+  const simple =
+    q > 0 &&
+    q <= 6 &&
+    Number.isInteger(q * 2) &&
+    (m.form === "tablet" || (m.form === "capsule" && Number.isInteger(q)));
+  return (
+    <span className="quantity" role="img" aria-label={displayAmount(m.quantity) + " " + t(m.form)}>
+      {!simple ? (
+        <Ic n="speaker" s={54} />
+      ) : m.form === "capsule" ? (
+        <Dose m={art(m)} s={56} />
+      ) : (
+        Array.from({ length: Math.ceil(q) }, (_, i) => (
+          <svg key={i} viewBox="0 0 60 60" width="56" height="56" aria-hidden>
+            {i + 1 <= q ? (
+              <>
+                <circle cx="30" cy="30" r="25" fill="#fffdf4" stroke="#205244" strokeWidth="4" />
+                <path d="M19 41L41 19" stroke="#8daea0" strokeWidth="4" strokeLinecap="round" />
+              </>
+            ) : (
+              <>
+                <circle
+                  cx="30"
+                  cy="30"
+                  r="25"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeDasharray="4 4"
+                />
+                <path d="M12.32 47.68A25 25 0 0 1 47.68 12.32Z" fill="currentColor" />
+              </>
+            )}
+          </svg>
+        ))
+      )}
+    </span>
+  );
+}
+function Sequence({ m }: { m: Drug }) {
+  return (
+    <span className="sequence">
+      {m.food === "after" && (
+        <>
+          <Meal s={56} />
+          <Ic n="right" s={32} />
+        </>
+      )}
+      <Quantity m={m} />
+      {m.food === "before" && (
+        <>
+          <Ic n="right" s={32} />
+          <Meal s={56} />
+        </>
+      )}
+    </span>
   );
 }
 export function Animation({
@@ -108,8 +295,8 @@ export function Animation({
   const frames = [
     "recognise",
     "time",
-    ...(!fractional && m.food !== "none" && +m.quantity <= 2 ? ["food"] : []),
-    ...(fractional || +m.quantity <= 2 || m.form === "liquid" ? ["dose"] : []),
+    ...(m.food !== "none" ? ["food"] : []),
+    "dose",
     ...(fractional || m.form === "liquid" ? [] : ["take"]),
   ];
   useEffect(() => {
@@ -130,10 +317,15 @@ export function Animation({
         <Packet stage m={m} onReady={packetReady} />
       ) : (
         <div className="frame" key={frame}>
-          {fractional && !complete && frames[frame] === "dose" ? (
-            <div className="grid h-full place-content-center text-center">
-              <b className="text-8xl">{displayAmount(m.quantity)}</b>
-              <strong className="text-4xl">{t(m.form)}</strong>
+          {!complete && frames[frame] === "dose" ? (
+            <div className="bigDose anim-pop">
+              <Quantity m={m} />
+            </div>
+          ) : !complete &&
+            frames[frame] === "food" &&
+            (fractional || m.form === "liquid" || amount(m.quantity) > 2) ? (
+            <div className="bigDose anim-pop">
+              <Sequence m={m} />
             </div>
           ) : (
             <StoryFrame
@@ -187,6 +379,7 @@ export function Period() {
     say(
       [
         v(periods[s]),
+        windowLabel(p, s),
         v(state),
         state === "Due now" ? v("Scheduled dose") : "",
         describe(x, v, true),
@@ -201,39 +394,47 @@ export function Period() {
       return () => clearTimeout(timer);
     }
   }, [win]);
+  const [ask, confirmAction] = useState("");
   function record(x: Drug) {
     const undo = done(x),
       at = new Date(),
       key = [p.id, date(at), s].join("/");
-    if (undo && !confirm(t("Undo confirmation?"))) return;
-    if (
-      !undo &&
-      status(db, p, x, s, at) !== "Due now" &&
-      !confirm(t("Outside the scheduled time. Record as already taken?"))
-    )
+    const prompt = undo
+      ? "Undo confirmation?"
+      : status(db, p, x, s, at) !== "Due now"
+        ? "Outside the scheduled time. Record as already taken?"
+        : "";
+    if (prompt && prompt !== ask) {
+      confirmAction(prompt);
+      say(v(prompt));
       return;
+    }
+    confirmAction("");
     const finish =
       !undo && all.every((y) => y.id === x.id || done(y)) && !db.celebrated.includes(key);
     const [a, b] = p.times[s].map(minute);
-    save((next) => {
-      next.logs.push(
-        log(
-          p,
-          x,
-          s,
-          at,
-          undo
-            ? "Undone"
-            : nowMin(at) <
-                (x.start === date(at) && x.startTime ? Math.max(a, minute(x.startTime)) : a)
-              ? "Taken early"
-              : nowMin(at) >= b
-                ? "Taken late"
-                : "Taken on time",
-        ),
-      );
-      if (finish) next.celebrated.push(key);
-    });
+    if (
+      !save((next) => {
+        next.logs.push(
+          log(
+            p,
+            x,
+            s,
+            at,
+            undo
+              ? "Undone"
+              : nowMin(at) <
+                  (x.start === date(at) && x.startTime ? Math.max(a, minute(x.startTime)) : a)
+                ? "Taken early"
+                : nowMin(at) >= b
+                  ? "Taken late"
+                  : "Taken on time",
+          ),
+        );
+        if (finish) next.celebrated.push(key);
+      })
+    )
+      return;
     if (finish) {
       celebrate(true);
       say(v("Well done! All medicines completed."));
@@ -241,7 +442,8 @@ export function Period() {
   }
   return (
     <>
-      <div className="row">
+      <div className="actions periodTop">
+        <Scene t={scenes[s]} />
         <Icon
           n="speaker"
           label={t("Listen")}
@@ -250,53 +452,77 @@ export function Period() {
               ? listen(m)
               : say(
                   all.length
-                    ? all
-                        .map((x) => describe(x, v, true) + " " + v(status(db, p, x, s, d)))
-                        .join(". ")
+                    ? v(periods[s]) +
+                        ". " +
+                        windowLabel(p, s) +
+                        ". " +
+                        all
+                          .map((x) => describe(x, v, true) + " " + v(status(db, p, x, s, d)))
+                          .join(". ")
                     : v("No medicines"),
                 )
           }
         />
-        <div>
-          <h1>{t(periods[s])}</h1>
-          <small>{windowLabel(p, s)}</small>
-        </div>
       </div>
       {m ? (
         <>
+          <h2 className="medicineName">{m.name}</h2>
           <Animation key={m.id} medicine={m} slot={s} complete={done(m)} />
-          <button className="primary wide" onClick={() => record(m)}>
-            {done(m) ? t("Undo") : "✓ " + t("Mark as taken")} · {m.name}
-          </button>
+          {ask ? (
+            <div className="actions confirmAction">
+              <Icon n="x" label={t("Cancel")} click={() => confirmAction("")} />
+              <Icon n="warn" label={t(ask)} click={() => say(v(ask))} />
+              <button className="primary" aria-label={t("Confirm")} onClick={() => record(m)}>
+                <Ic n="check" s={46} />
+              </button>
+            </div>
+          ) : (
+            <div className="actions">
+              <button
+                className={done(m) ? "" : "primary"}
+                aria-label={t(done(m) ? "Undo" : "Mark as taken") + " " + m.name}
+                onClick={() => record(m)}
+              >
+                <Ic n={done(m) ? "replay" : "check"} s={48} />
+              </button>
+              <Icon n="speaker" label={t("Listen") + " " + m.name} click={() => listen(m)} />
+            </div>
+          )}
         </>
       ) : (
-        <div className="show">
-          <Companion s={150} />
-          <b>{t(all.length ? "Select a medicine" : "No medicines")}</b>
-        </div>
+        !all.length && (
+          <div className="show" aria-label={t("No medicines")}>
+            <Companion s={180} />
+            <Signal state="empty" />
+          </div>
+        )
       )}
       {all.map((x) => (
         <button
           key={x.id}
-          className="open panel"
+          className="medicineRow"
+          aria-label={x.name}
+          aria-description={describe(x, t) + " " + t(status(db, p, x, s, d))}
           aria-pressed={id === x.id}
           onClick={() => {
+            confirmAction("");
             select(x.id);
+            window.scrollTo(0, 0);
             listen(x);
           }}
         >
           <Packet m={x} />
-          <span>
-            <b>{x.name}</b>
-            <small>{describe(x, t).slice(x.name.length + 3)}</small>
-            <Badge state={status(db, p, x, s, d)} />
+          <span className="details">
+            <b className="medicineName">{x.name}</b>
+            <Sequence m={x} />
+            <Signal state={status(db, p, x, s, d)} />
           </span>
         </button>
       ))}
       {win && (
-        <div className="win" role="status">
+        <div className="win" role="status" aria-label={t("Well done! All medicines completed.")}>
           <Logo />
-          <b>{t("Well done! All medicines completed.")}</b>
+
           {Array.from({ length: 24 }, (_, i) => (
             <i
               key={i}

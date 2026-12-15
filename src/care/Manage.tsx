@@ -1,3 +1,4 @@
+import { Face } from "./Patient";
 import { PhotoPicker } from "./PhotoPicker";
 import { useState } from "react";
 import { Packet } from "./Packet";
@@ -45,7 +46,9 @@ export function Profiles() {
               )
             }
           >
-            <span className="avatar">{x.name[0]}</span>
+            <span className="smallFace">
+              <Face patient={x} />
+            </span>
             <span>
               <Summary patient={x} />
             </span>
@@ -191,6 +194,14 @@ export function Dashboard() {
       <h1>
         {t("Hello")}, {c.name}!
       </h1>
+      <button
+        className="carePortrait"
+        aria-label={t("Edit") + " " + c.name}
+        onClick={() => go("carePhoto")}
+      >
+        <Face patient={c} />
+        <Ic n="camera" s={42} />
+      </button>
       <div className="row wrap">
         <button onClick={() => go("edit")}>＋ {t("Add patient")}</button>
         <button onClick={() => go("inbox")}>{t("Prescriptions")}</button>
