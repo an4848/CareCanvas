@@ -3,6 +3,8 @@ import type { Med, Slot } from "./data";
 
 export const F = "#194C3D";
 const P: Record<string, string> = {
+  settings:"M10 2h4l.6 2.6 2 .9 2.3-1.3 2.2 3.6-2 1.8v4.7l2 1.8-2.2 3.6-2.3-1.3-2 .9L14 22h-4l-.6-2.7-2-.9-2.3 1.3-2.2-3.6 2-1.8V9.6l-2-1.8 2.2-3.6 2.3 1.3 2-.9z M8.5 12a3.5 3.5 0 107 0 3.5 3.5 0 10-7 0",
+  doc:"M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h4",plus:"M12 5v14M5 12h14",cross:"M9 3h6v6h6v6h-6v6H9v-6H3V9h6z",phone:"M4 3h4l2 5-3 2a16 16 0 007 7l2-3 5 2v4q0 2-4 1Q4 18 3 6Q3 3 4 3Z",edit:"M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4",
   speaker: "M4 9v6h4l5 4V5L8 9H4z M16.5 9a4 4 0 010 6 M19 6.5a8 8 0 010 11",
   check: "M4 12.5l5 5L20 6.5", x: "M6 6l12 12M18 6L6 18", left: "M15 5l-7 7 7 7", right: "M9 5l7 7-7 7",
   play: "M8 5v14l11-7z", pause: "M8 5v14M16 5v14", replay: "M4 5v5h5 M5.6 15a8 8 0 100-6",
@@ -129,10 +131,11 @@ function Rays({ cx, cy, r, n = 12, len = 18 }: { cx: number; cy: number; r: numb
     </g>
   );
 }
-export function Scene({ t, className = "" }: { t: "morning" | "afternoon" | "night"; className?: string }) {
-  const bg = { morning: "#F9E5B4", afternoon: "#DAEAF5", night: "#E4DEF2" }[t];
+export function Scene({ t, className = "" }: { t: "morning" | "afternoon" | "night" | "evening"; className?: string }) {
+  const bg = { evening:"#FAD4BB", morning: "#F9E5B4", afternoon: "#DAEAF5", night: "#E4DEF2" }[t];
   return (
     <svg className={className} viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden style={{ background: bg }}>
+      {t==="evening" && <g><circle cx="195" cy="136" r="86" fill="#ffba80" opacity=".5"/><circle cx="195" cy="136" r="54" fill="#ed8654"/><path d="M0 156h400v84H0z" fill="#c6b1b4"/><path d="M150 167h90m-80 15h65m-45 15h25" stroke="#ffdfac" strokeWidth="7" strokeLinecap="round"/><path d="M0 130q80 8 160 110H0M400 105q-70 60-165 135h165" fill="#99869b"/><path d="M85 64q10-10 20 0q10-10 20 0" stroke="#5d4a58" strokeWidth="3" fill="none"/></g>}
       {t === "morning" && <g><circle cx="200" cy="175" r="120" fill="#F5CF79" opacity=".35" /><Rays cx={200} cy={170} r={52} /><circle cx="200" cy="170" r="52" fill="#F4B63F" /><path d="M-10 190q80-50 170-10t250-10v70H-10z" fill="#B9DCC8" /><path d="M-10 215q120-40 220-5t200-10v40H-10z" fill="#8DC3A4" /><path d="M60 60q8-8 16 0q8-8 16 0" stroke="#194C3D" strokeWidth="3" fill="none" strokeLinecap="round" opacity=".5" /></g>}
       {t === "afternoon" && <g><Rays cx={300} cy={70} r={42} /><circle cx="300" cy="70" r="42" fill="#F5CF79" /><g fill="#fff"><ellipse cx="90" cy="70" rx="42" ry="18" /><ellipse cx="120" cy="58" rx="28" ry="18" /><ellipse cx="190" cy="120" rx="34" ry="13" /></g><path d="M-10 200q100-40 200-5t230-20v70H-10z" fill="#B9DCC8" /><path d="M-10 225q150-30 250-5t170-5v30H-10z" fill="#8DC3A4" /></g>}
       {t === "night" && <g><circle cx="290" cy="80" r="46" fill="#FFF3C4" /><circle cx="312" cy="68" r="40" fill={bg} /><g fill="#F5CF79">{[[60, 50, 6], [130, 90, 4], [200, 40, 5], [90, 150, 4], [180, 130, 6], [350, 160, 4], [40, 110, 3]].map(([x, y, r], i) => <circle key={i} className="anim-twinkle" style={{ animationDelay: `${i * 0.3}s` }} cx={x} cy={y} r={r} />)}</g><path d="M-10 205q120-40 230-5t200-15v60H-10z" fill="#B7AEDA" /><path d="M-10 228q150-30 250-5t170-5v30H-10z" fill="#9A90C8" /></g>}

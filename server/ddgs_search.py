@@ -3,7 +3,9 @@ import json
 from ddgs import DDGS
 
 try:
-    results = DDGS(timeout=8).images(
+    client = DDGS(timeout=8)
+    search = client.text if sys.argv[2:3] == ["text"] else client.images
+    results = search(
         sys.argv[1],
         region="in-en",
         safesearch="on",

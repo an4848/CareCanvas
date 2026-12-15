@@ -2,6 +2,21 @@
 
 Accessibility-first medication companion — hackathon prototype. One repository contains the React/Figma interface, Python OCR service and Node.js medicine lookup API. **Not a clinical system. Use fictional test prescriptions only. All outputs are unverified.**
 
+## Open the updated flow
+
+Extract this ZIP and open the CareCanvas folder in VS Code. Use Node 22.12+ or Node 24 LTS. To explore the preloaded profiles, animations and prescription reviews without keys, run the following in that folder.
+
+    npm ci
+    npm run dev
+
+Open http://127.0.0.1:8443 in a recent browser. The splash lasts about three seconds. The logo returns to the role chooser. Try Patient → Meera Rao → Lunch. Select the medicine for its story, then explicitly confirm it. Check Caregiver → Maya Rao → Meera Rao for history, schedule and contacts. Edit profiles to assign caregivers and a primary contact. All phone numbers in the demo are dummy values.
+
+The pharmacist dashboard opens directly. Review the pending sample or open the same record through Maya's prescription shortcut. Select the daily time periods to set frequency. Check all fields, including the course start date, duration and food instructions. The prototype supports daily courses with up to four time slots and oral tablets, capsules or liquids. Do not force a different regimen into these fields. The original preview and lookup tools remain at http://127.0.0.1:8443/?studio.
+
+## Run the full upload flow
+
+Stop the frontend-only server with Ctrl+C before starting all three services. Uploads use the bundled OCR and lookup APIs. They will show an error if these services are unavailable. There is no simulated fallback for a submitted image.
+
 ## Quick start (Windows / PowerShell)
 
 Prerequisites: Git, Node.js **22.12+ or 24 LTS**, npm, and 64-bit Python (3.11 or 3.12 recommended if you also want EasyOCR). Python must be available through `py` on Windows or `python3` elsewhere.
@@ -22,26 +37,28 @@ Open `.env` locally. Set `GEMINI_API_KEY` and, optionally, `SERPER_API_KEY`. Kee
 npm run dev:all
 ```
 
-Open **http://127.0.0.1:8443**. Use **Live medicine lookup** in the prototype navigator. Ctrl+C stops the services. Stop previously launched standalone CareCanvas servers if a port is already occupied.
+Open **http://127.0.0.1:8443**. Use the document icon after selecting a patient or caregiver. Ctrl+C stops the services. Stop previously launched standalone CareCanvas servers if a port is already occupied.
 
 On macOS/Linux: `npm ci`, `npm run setup:python`, `cp .env.example .env`, edit `.env`, then `npm run dev:all`. If the Python executable is named differently set `PYTHON` to its path before setup.
 
-## What to test
+## Test an upload
 
-1. Choose `ocr/demo.png` (synthetic printed text, not a real prescription) or your own fictional handwritten JPG/PNG.
-2. Confirm that the image is fictional and agree to send it to Gemini.
-3. Click **Read prescription with Gemini**. Review each line against the image and correct errors.
-4. Confirm transcription review, then click **Find medicines**.
-5. Check the candidate cards and sources. Web images may be wrong even when the search title looks correct. Only a pharmacist can verify the actual dispensed packet.
-6. Test **Use sample** separately to isolate medicine lookup from OCR.
+1. Select a patient. Open the document icon and choose Upload Prescription. Select ocr/demo.png or another fictional JPG or PNG up to 8 MB. Camera capture depends on the browser and device.
+2. Confirm the data is fictional and consent to processing. Upload, check and correct the transcript, then submit for review.
+3. Switch roles with the logo. Choose Pharmacist / Doctor, or select an assigned caregiver. Open the pending record. Compare the image, transcript and extracted details. Missing or ambiguous fields need manual review. Online sources and package illustrations are unverified.
+4. Save a draft, reject with a reason, or approve after checking the schedule. Approval adds the reviewed medicines to the patient's schedule. A patient cannot approve from the patient screen.
 
-The provided demo is for software testing, not medication instructions.
+## Local prototype limits
+
+Profiles, schedules, review history and simulated alerts use localStorage. Original uploads use IndexedDB. Use the same browser profile and origin across roles. There is no account authentication, server-side authorization, encrypted health record storage, device sync or background push. Use fictional data only. The browser provides speech synthesis using available voices. Names, free text, prescriber instructions and OCR text stay as entered. Alerts are evaluated while the page is open and on opening for the current day. Browser site-data removal resets the demo.
+
+New screens and local data services live in src/care. The original preview is src/Studio.tsx. The new medicine story reuses StoryFrame and the artwork from src/patient2.tsx and src/art.tsx.
 
 ## How it connects
 
 | Service | Entry point | Local URL |
 |---|---|---|
-| React/Vite UI | `src/App.tsx`, `src/lookup.tsx` | `http://127.0.0.1:8443` |
+| React/Vite UI | `src/App.tsx`, `src/care/api.ts` | `http://127.0.0.1:8443` |
 | Gemini Vision | `ocr/gemini_only.py` | `http://127.0.0.1:8001` |
 | Node medicine lookup | `server/index.mjs`, `server/lookup.mjs` | `http://127.0.0.1:8787` |
 
@@ -74,11 +91,9 @@ On Unix use `.venv/bin/python` and `../.venv/bin/python` respectively. The legac
 
 The legacy EasyOCR tests require optional dependencies; run from `ocr/` with `python -m unittest test_hybrid test_pipeline`. `test_crop.py` is an interactive experiment, not an automated test.
 
-## Current scope and next tasks
+## Browser smoke test
 
-Working in prior live tests: direct Vision OCR, transcription review in the live lookup page, structured extraction, online packet retrieval and candidate cards. The combined repository is a local development merge; retest the complete flow with your own keys.
-
-Not yet implemented: actual pharmacist approval, verified medication scheduling, persistent database, live patient dashboard integration, real scanner flow, Adaption, ElevenLabs. Other Figma screens still use demo data. Do not use the prototype to make treatment decisions or automatically schedule injections or other clinical treatments. Generic/incomplete names and missing strengths/forms can intentionally return no photo.
+Optional. Run npm run build first, then install Python Playwright and Chromium with python -m pip install playwright and python -m playwright install chromium. From the project root run python tests/flow.py. It serves the production bundle on loopback, uses an isolated browser, intercepts both API calls with fictional responses and closes the server afterwards. Set CHROMIUM_PATH to use a local Chromium executable.
 
 ## Team workflow
 

@@ -73,7 +73,7 @@ export function Scanner() {
 }
 
 /* ---------- Processing ---------- */
-function StageArt({ i }: { i: number }) {
+export function StageArt({ i }: { i: number }) {
   return (
     <div className="relative w-[280px] h-[280px] grid place-items-center">
       {i === 0 && <div className="relative anim-pop"><Paper s={220} /><div className="absolute -right-6 -bottom-2 w-20 h-20 rounded-full bg-[#F5CF79] grid place-items-center anim-pulse"><Ic n="camera" s={44} /></div></div>}
@@ -121,8 +121,8 @@ export function Processing() {
 
 /* ---------- Animated medication story ---------- */
 export function StoryFrame({ m, slot, kind, onYes, onNo, big }: { m: Med; slot: string; kind: string; onYes: () => void; onNo: () => void; big?: boolean }) {
-  const t = sceneOf(slot as any);
-  const { taken, reduced } = useApp();
+  const t = slot === "evening" ? "evening" : sceneOf(slot as any);
+  const { taken } = useApp() ?? {taken:{}};
   const stage = plantStage(taken);
   return (
     <div className="w-full h-full grid place-items-center">

@@ -1,87 +1,281 @@
-import React, { useEffect, useState } from "react";
-import { Ctx, SLOTS, SCHED, type Lang, type Slot } from "./data";
-import { Welcome, Language, Onboarding, Home, Schedule, Cabinet, MedicineDetail } from "./patient1";
-import { Scanner, Processing, Story, Reminder, Journey, Voice } from "./patient2";
-import { Caregiver, Pharmacist, System } from "./pro";
-import { MedicineLookup } from "./lookup";
-import type { LookupResult } from "./lookupTypes";
-
-const SECTIONS: { id: string; label: string; screen: string; variants?: [string, string][] }[] = [
-  { id: "sys", label: "Design system", screen: "system" },
-  { id: "welcome", label: "Welcome", screen: "welcome" },
-  { id: "lang", label: "Language selection", screen: "language" },
-  { id: "onb", label: "Patient onboarding", screen: "onboard", variants: [["A", "Photograph"], ["B", "Pharmacist"], ["C", "Follow guide"]] },
-  { id: "home", label: "Patient dashboard", screen: "home", variants: [["morning", "Morning"], ["afternoon", "Afternoon"], ["night", "Night"]] },
-  { id: "scan", label: "Prescription scanning", screen: "scan", variants: ["permission", "live", "gallery", "preview", "crop", "poorlight", "blur", "unreadable", "failed", "success"].map((x) => [x, x] as [string, string]) },
-  { id: "proc", label: "Processing", screen: "process", variants: [["running", "Running"], ["pending", "Pending review"], ["success", "Approved"], ["failed", "Failed"]] },
-  { id: "lookup", label: "Live medicine lookup", screen: "lookup" },
-  { id: "cab", label: "Medicine cabinet", screen: "cabinet" },
-  { id: "med", label: "Medicine detail", screen: "medicine", variants: [["a", "Flower"], ["b", "Leaf"], ["c", "Butterfly"], ["d", "Star"]] },
-  { id: "story", label: "Medication stories", screen: "story", variants: [["a", "Tablets, after food"], ["b", "Capsule, before food"], ["c", "Liquid"], ["d", "Tablet, any time"]] },
-  { id: "sched", label: "Schedule", screen: "schedule" },
-  { id: "rem", label: "Reminders", screen: "reminder", variants: [["full", "Full screen"], ["compact", "Compact"], ["completed", "Completed"], ["missed", "Missed"], ["attention", "Attention"]] },
-  { id: "jour", label: "Medication journey", screen: "journey", variants: [["live", "Live"], ["seed", "Seed"], ["sprout", "Sprout"], ["small", "Small"], ["growing", "Growing"], ["bloom", "Bloom"]] },
-  { id: "voice", label: "Voice assistance", screen: "voice", variants: ["idle", "loading", "playing", "paused", "completed", "failed"].map((x) => [x, x] as [string, string]) },
-  { id: "care", label: "Caregiver dashboard", screen: "caregiver", variants: [["desktop", "Desktop"], ["mobile", "Mobile"]] },
-  { id: "pharm", label: "Pharmacist dashboard", screen: "pharmacist", variants: [["overview", "Overview"], ["review", "Review workspace"]] },
-];
-const PRO = ["caregiver", "pharmacist", "system"];
-const defV: Record<string, string> = { onboard: "A", home: "morning", scan: "permission", process: "running", medicine: "a", story: "a", reminder: "full", journey: "live", voice: "idle", caregiver: "desktop", pharmacist: "overview" };
-
+import { useState, useEffect } from "react";
+import { photo } from "./care/api";
+import Studio from "./Studio";
+import { Ic, Person } from "./art";
+import { read, key, notify, type DB } from "./care/model";
+import { Context, Icon, Logo, speech, type Route, Check, stamp, useCare } from "./care/common";
+import { translate } from "./care/languages";
+import { Profiles, Editor, Dashboard, Management, DrugEditor, Schedule } from "./care/Manage";
+import { Patient, Period } from "./care/Patient";
+import { Inbox, Upload, Review } from "./care/Review";
+import "./care/style.css";
+const screens = {
+  roles: Roles,
+  settings: Settings,
+  profiles: Profiles,
+  edit: Editor,
+  dashboard: Dashboard,
+  manage: Management,
+  drug: DrugEditor,
+  schedule: Schedule,
+  patient: Patient,
+  period: Period,
+  inbox: Inbox,
+  upload: Upload,
+  review: Review,
+  alerts: Alerts,
+};
 export default function App() {
-  const [screen, setScreen] = useState("welcome");
-  const [v, setV] = useState("");
-  const [lang, setLang] = useState<Lang>("en");
-  const [time, setTime] = useState<Slot>("morning");
-  const [slot, setSlot] = useState<Slot>("morning");
-  const [medId, setMedId] = useState("a");
-  const [taken, setTaken] = useState<Record<string, boolean>>({});
-  const [approved, setApproved] = useState(false);
-  const [lookupResult, setLookupResult] = useState<LookupResult | null>(null);
-  const [reduced, setReduced] = useState(false);
-  const [scale, setScale] = useState(1);
-  useEffect(() => {
-    const f = () => setScale(Math.min(1, (window.innerHeight - 24) / 860));
-    f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f);
-  }, []);
-  const go = (s: string, nv?: string, sl?: Slot) => {
-    const val = nv === undefined || nv === "" ? (screen === s ? v : defV[s] ?? "") : nv;
-    if (s === "home" && (SLOTS as string[]).includes(val)) setTime(val as Slot);
-    if (s === "story" || s === "medicine" || s === "reminder") {
-      if (s !== "reminder") setMedId(s === "story" ? val : val || "a");
-      if (sl) setSlot(sl);
-      else if (s === "story") setSlot(SLOTS.find((x) => SCHED[x].includes(val)) || "morning");
-      if (s === "reminder" && sl) setMedId(SCHED[sl][0] || "a");
+  return location.search.includes("studio") ? <Studio /> : <Care />;
+}
+function Care() {
+  const [db, set] = useState(read),
+    [d, clock] = useState(new Date()),
+    [stack, nav] = useState<Route[]>([{ page: "roles" }]),
+    [intro, start] = useState(true);
+  const r = stack.at(-1)!,
+    p = db.patients.find((x) => x.id === r.pid)!,
+    c = db.carers.find((x) => x.id === r.cid)!;
+  const t = (s: string) => translate(db.prefs.lang, s);
+  const home = () => nav([{ page: "roles" }]);
+  function go(page: string, opts = {}) {
+    nav([
+      ...(r.page === "upload" && page === "review" ? stack.slice(0, -1) : stack),
+      { ...r, id: undefined, page, ...opts },
+    ]);
+  }
+  function back() {
+    if (stack.length > 1) nav(stack.slice(0, -1));
+  }
+  function save(fn: (draft: DB) => void) {
+    const next = localStorage.getItem(key) ? read() : structuredClone(db);
+    fn(next);
+    notify(next, new Date());
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+      set(next);
+      for (const x of db.rx) {
+        if (next.rx.some((y) => y.id === x.id)) continue;
+        if (x.image) void photo(x.image, undefined, true).catch(() => {});
+        for (const item of x.items)
+          void photo("packet/" + item.id, undefined, true).catch(() => {});
+      }
+    } catch {
+      alert(t("Storage full"));
     }
-    setScreen(s); setV(val);
-  };
-  const ctx = { lookupResult, setLookupResult, lang, setLang, go, v, time, slot, medId, taken, take: (k: string) => setTaken((t) => ({ ...t, [k]: true })), approved, setApproved, reduced };
-  const view: Record<string, React.ReactNode> = { lookup: <MedicineLookup />, welcome: <Welcome />, language: <Language />, onboard: <Onboarding />, home: <Home />, schedule: <Schedule />, cabinet: <Cabinet />, medicine: <MedicineDetail />, scan: <Scanner />, process: <Processing />, story: <Story />, reminder: <Reminder />, journey: <Journey />, voice: <Voice />, caregiver: <Caregiver />, pharmacist: <Pharmacist />, system: <System /> };
-  const sec = SECTIONS.find((s) => s.screen === screen) || SECTIONS.find((s) => (screen === "schedule" ? s.id === "sched" : false));
-  const pro = PRO.includes(screen) && !(screen === "caregiver" && v === "mobile");
+  }
+  useEffect(() => {
+    const timer = setTimeout(() => start(false), 3000),
+      tick = setInterval(() => clock(new Date()), 10000);
+    function sync(e: StorageEvent) {
+      if (e.key === key) set(read());
+    }
+    window.addEventListener("storage", sync);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(tick);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+  useEffect(() => {
+    const next = structuredClone(db);
+    notify(next, d);
+    if (
+      !localStorage.getItem(key) ||
+      next.logs.length !== db.logs.length ||
+      next.notices.length !== db.notices.length
+    )
+      save(() => {});
+  }, [d]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    window.speechSynthesis?.cancel();
+    document.querySelector("main")?.focus({ preventScroll: true });
+  }, [stack, intro]);
+  document.documentElement.lang = ["en", "hi", "ta"][db.prefs.lang];
+  if (intro)
+    return (
+      <div className={"care splash " + db.prefs.theme}>
+        <Logo />
+        <h1>CareCanvas</h1>
+      </div>
+    );
+  const alerts = db.notices.filter((n) => n.recipient === (c || p)?.id);
+  const Screen = screens[r.page as keyof typeof screens];
+  const invalid =
+    (r.page === "review" && !db.rx.some((x) => x.id === r.id)) ||
+    (r.pid && !p) ||
+    (r.cid && !c) ||
+    (p && c && !p.links.includes(c.id));
   return (
-    <Ctx.Provider value={ctx}>
-      <div className={`h-screen flex ${reduced ? "rm" : ""}`}>
-        <aside className="hidden md:flex w-[250px] shrink-0 flex-col bg-[#194C3D] text-white p-4 overflow-y-auto gap-1">
-          <div className="font-semibold text-lg mb-1">Medication Companion</div>
-          <div className="text-xs text-white/60 mb-3">Prototype navigator (not part of the patient UI)</div>
-          {SECTIONS.map((s) => (
-            <div key={s.id}>
-              <button onClick={() => go(s.screen, defV[s.screen] ?? "")} className={`w-full text-left px-3 min-h-[40px] rounded-xl text-sm ${sec?.id === s.id ? "bg-white/20 font-semibold" : "hover:bg-white/10 text-white/80"}`}>{s.label}</button>
-              {sec?.id === s.id && s.variants && <div className="flex flex-wrap gap-1 px-2 py-2">{s.variants.map(([id, l]) => <button key={id} onClick={() => go(s.screen, id)} className={`text-xs px-2.5 py-1.5 rounded-full ${v === id ? "bg-[#F5CF79] text-[#194C3D]" : "bg-white/10"}`}>{l}</button>)}</div>}
+    <Context.Provider
+      value={{ db, p, c, d, r, save, go, home, back, t, say: (m) => speech(db, m) }}
+    >
+      <div className={"care " + db.prefs.theme}>
+        <header>
+          <div className="row">
+            <button className="brand" onClick={home}>
+              <Logo />
+              CareCanvas
+            </button>
+            <div className="row">
+              {(p || c) && (
+                <div className="bell">
+                  <Icon
+                    n="bell"
+                    label={t("Alerts")}
+                    click={() => r.page !== "alerts" && go("alerts")}
+                  />
+                  {alerts.length > 0 && <span role="status">{alerts.length}</span>}
+                </div>
+              )}
+              <Icon
+                n="settings"
+                label={t("Settings")}
+                click={() => (r.page === "settings" ? back() : go("settings"))}
+              />
+              <Icon
+                n="doc"
+                label={t("Prescriptions")}
+                click={() => {
+                  if (!r.role) go("roles", { id: "rx" });
+                  else if (r.page !== "inbox") go("inbox");
+                  else back();
+                }}
+              />
             </div>
-          ))}
-          <div className="mt-3 pt-3 border-t border-white/15 flex flex-col gap-2 text-xs">
-            <button onClick={() => setApproved(!approved)} className="px-3 min-h-[40px] rounded-xl bg-white/10 text-left">Pharmacist approval: {approved ? "approved" : "pending"}</button>
-            <button onClick={() => setReduced(!reduced)} className="px-3 min-h-[40px] rounded-xl bg-white/10 text-left">Reduced motion: {reduced ? "on" : "off"}</button>
-            <button onClick={() => { setTaken({}); setApproved(false); setLookupResult(null); go("welcome"); }} className="px-3 min-h-[40px] rounded-xl bg-white/10 text-left">Reset prototype</button>
-            <p className="text-white/50 leading-snug">Original schedule and approval screens use demo data. Live medicine lookup uses Gemini and optional online packet image search. OCR and ElevenLabs are not connected.</p>
           </div>
-        </aside>
-        <main className={`flex-1 overflow-auto p-3 ${pro ? "" : "grid place-items-center"}`}>
-          {pro ? view[screen] : <div style={{ transform: `scale(${scale})`, transformOrigin: "center", height: 844 * scale + 16 * scale }} className="grid place-items-center"><div style={{ width: 406 }} className="grid place-items-center">{view[screen]}</div></div>}
+        </header>
+        <main tabIndex={-1} key={stack.length + r.page} className={"enter " + r.page}>
+          {stack.length > 1 && (
+            <button className="back" onClick={back}>
+              <Ic n="left" s={20} />
+              {t("Back")}
+            </button>
+          )}
+          {invalid ? <button onClick={home}>{t("Choose a profile")}</button> : <Screen />}
         </main>
       </div>
-    </Ctx.Provider>
+    </Context.Provider>
+  );
+}
+function Roles() {
+  const { go, r, t } = useCare();
+  return (
+    <section className="rolesInner">
+      <h1>{t(r.id === "rx" ? "Prescriptions" : "Welcome")}</h1>
+      <p>{t("Choose your role to continue")}</p>
+      {(["patient", "caregiver", "pharmacist"] as const).map((role, i) => (
+        <button
+          key={role}
+          className={"role tint" + i}
+          onClick={() => go(i === 2 ? "inbox" : "profiles", { role, id: r.id })}
+        >
+          <Person kind={role} s={105} />
+          <span>
+            <b>{t(["Patient", "Caregiver", "Pharmacist / Doctor"][i])}</b>
+            <small>
+              {t(
+                ["See my daily medicines", "Manage care for my family", "Review prescriptions"][i],
+              )}
+            </small>
+          </span>
+          <Ic n="right" />
+        </button>
+      ))}
+    </section>
+  );
+}
+function Settings() {
+  const { db, save, t } = useCare(),
+    a = db.prefs;
+  const change = (changes: Partial<typeof a>) => save((x) => Object.assign(x.prefs, changes));
+  return (
+    <>
+      <h1>{t("Settings")}</h1>
+      <section>
+        <h2>{t("Theme")}</h2>
+        <div className="row">
+          {["Light", "Dark"].map((theme) => (
+            <button key={theme} aria-pressed={theme === a.theme} onClick={() => change({ theme })}>
+              {t(theme)}
+            </button>
+          ))}
+        </div>
+      </section>
+      <section>
+        <h2>{t("Language")}</h2>
+        {(["lang", "voice"] as const).map((k) => (
+          <label key={k}>
+            {t(k === "lang" ? "Display language" : "Voice language")}
+            <select value={a[k]} onChange={(e) => change({ [k]: +e.target.value })}>
+              {["English", "हिन्दी", "தமிழ்"].map((v, i) => (
+                <option key={i} value={i}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </section>
+      <section>
+        <h2>{t("Voice")}</h2>
+        <Check
+          value={a.enabled}
+          label={t("Spoken instructions")}
+          set={(enabled) => {
+            change({ enabled });
+            window.speechSynthesis?.cancel();
+          }}
+        />
+        <label>
+          {t("Speech speed")} · {a.speed}×
+          <input
+            type="range"
+            min=".5"
+            max="1.5"
+            step=".1"
+            value={a.speed}
+            onChange={(e) => change({ speed: +e.target.value })}
+          />
+        </label>
+        <button onClick={() => speech(db, translate(a.voice, "Welcome") + " CareCanvas", true)}>
+          {t("Test voice")}
+        </button>
+      </section>
+      <section>
+        <h2>{t("General")}</h2>
+        <Check
+          label={t("Patient alerts")}
+          value={a.patientAlerts}
+          set={(patientAlerts) => change({ patientAlerts })}
+        />
+        <Check
+          label={t("Caregiver alerts")}
+          value={a.careAlerts}
+          set={(careAlerts) => change({ careAlerts })}
+        />
+        <p>CareCanvas · {t("Local demo • Alerts only while open")}</p>
+      </section>
+      <footer className="text-center opacity-70 py-5">Made by 4loafs</footer>
+    </>
+  );
+}
+function Alerts() {
+  const { db, p, c, t } = useCare(),
+    all = db.notices.filter((n) => n.recipient === (c || p).id).reverse();
+  return (
+    <>
+      <h1>{t("Alerts")}</h1>
+      {!all.length && t("No alerts")}
+      {all.map((n) => (
+        <section key={n.id}>
+          {db.patients.find((x) => x.id === n.pid)?.name} · {n.name} · {t(n.status)}
+          <small>
+            {n.time} · {stamp(n.at)}
+          </small>
+        </section>
+      ))}
+    </>
   );
 }

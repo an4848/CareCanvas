@@ -25,7 +25,7 @@ Read the original image directly.
 
 Rules:
 1. Transcribe visible medicine names exactly.
-2. Preserve strengths, dosage, frequency and duration.
+2. Preserve strengths, dose fractions such as ½, frequency, interval, meal or clock timing, explicit course start date/time, duration and additional instructions exactly. Keep each medicine with its own directions.
 3. Never guess unclear handwriting.
 4. Write [UNREADABLE] wherever information is unclear.
 5. Do not correct medicine names automatically.
