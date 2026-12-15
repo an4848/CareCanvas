@@ -435,6 +435,8 @@ export function DrugFields({ m, set }: { m: Drug; set: (v: Drug) => void }) {
         ))}
       </div>
       <div className="pair">
+        <Field label="Frequency" optional value={m.frequency ?? ""}
+          set={(frequency) => patch({ frequency })} />
         <Field
           label="Interval"
           optional

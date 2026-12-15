@@ -1,9 +1,9 @@
 import type { MedicineCandidate } from "../lookupTypes";
-import { medicine, minute, date, type Drug } from "./model";
+import { emptyReview, asDraft, minute, date, type Drug } from "./model";
 
 // Accept decimals and common written fractions. Never parse a strength as a count.
 export function amount(input: string): number {
-  const value = input
+  const value = (input ?? "")
     .trim()
     .replace(/(\d)\s*½/g, "$1 1/2")
     .replace(/½|^half$/gi, "1/2")
@@ -16,14 +16,6 @@ export function amount(input: string): number {
 export function displayAmount(input: string) {
   const n = amount(input);
   return n % 1 === 0.5 ? (n > 1 ? String(Math.floor(n)) : "") + "½" : input;
-}
-function count(text: string) {
-  const value = text.trim().toLowerCase();
-  if (/^(?:once|daily|od|qd|once (?:a day|daily))$/.test(value)) return 1;
-  if (/^(twice|bd|bid)\b/.test(value)) return 2;
-  if (/^(thrice|tid|tds|three times)\b/.test(value)) return 3;
-  if (/^(qid|qds|four times)\b/.test(value)) return 4;
-  return Number(value.match(/^(\d+)(?:\s*(?:x|times?|\/day|per day|daily).*)?$/)?.[1] || 0);
 }
 export function valid(m: Drug) {
   const n = amount(m.quantity);
@@ -51,11 +43,13 @@ function clock(raw: string) {
 export function prefill(
   pid: string,
   x: MedicineCandidate,
-  index: number,
+  _index: number,
   line: string,
   times: string[][],
 ) {
-  const m = medicine(pid, x.medicine_name || "", x.strength || "", [], index % 5);
+  const m = emptyReview(pid);
+  m.name = x.medicine_name?.trim() || "";
+  m.dose = x.strength?.trim() || "";
   const form = (
     x.form ||
     line.match(/^(tab(?:let)?|cap(?:sule)?|syrup)\b/i)?.[1] ||
@@ -90,9 +84,9 @@ export function prefill(
       .join(" · ") ||
     line;
   const raw = [x.dosage, x.frequency, x.timing, x.instructions, line].filter(Boolean).join(" ");
-  const duration = (x.duration || line).match(/\b(\d+)\s*(days?|weeks?|d|wks?)\b/i);
+  const duration = (x.duration || line.replace(/\bevery\s+\d+\s*(?:days?|weeks?)\b/ig, "")).match(/\b(\d+)\s*(days?|weeks?|d|wks?)\b/i);
   m.days = duration ? String(+duration[1] * (/^w/i.test(duration[2]) ? 7 : 1)) : "";
-  const food = x.food_instruction || line;
+  const food = x.food_instruction || line.match(/\b(?:(?:before|after)\s+(?:food|meals?|eating|breakfast|lunch|snacks?|dinner)|anytime|without regard to food|no food restriction)\b/i)?.[0] || "";
   m.food = (
     /\bbefore\b/i.test(food)
       ? "before"
@@ -109,10 +103,10 @@ export function prefill(
     .filter(Boolean)
     .join(" · ");
   const start = line.match(/\bstart(?:ing)?\b[^;\n]*/i)?.[0] || "";
-  m.start = iso(x.start_date || start) || (x.start_date ? "" : m.start);
+  m.start = iso(x.start_date || start);
   m.startTime = clock(x.start_time || start);
   m.interval = x.interval || raw.match(/\b(?:every\s+\d+\s*(?:hours?|hrs?|h)|q\d+h)\b/i)?.[0] || "";
-  const freq =
+  m.frequency =
     x.frequency ||
     raw.match(
       /\b(?:(?:once|twice|thrice|\d+\s*times?)\s+(?:daily|a day)|bid|bd|tds|tid|qid|daily)\b/i,
@@ -135,7 +129,7 @@ export function prefill(
     const doses = new Set(ns.filter((n) => n > 0));
     m.quantity = doses.size === 1 ? String([...doses][0]) : "";
   } else {
-    const timing = x.timing || raw;
+    const timing = x.timing || line.replace(start, "");
     const labels = [
       /\b(breakfast|morning)\b/i,
       /\b(lunch|afternoon|noon)\b/i,
@@ -148,7 +142,7 @@ export function prefill(
         (x.timing || line.replace(start, "")).match(
           /\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|\b\d{1,2}:\d{2}\b/gi,
         ) || [];
-      if (!stamps.length && count(freq) === 1 && m.startTime) stamps.push(m.startTime);
+
       const ids = stamps.map((s) =>
         times.findIndex(
           ([a, b]) => clock(s) && minute(a) <= minute(clock(s)) && minute(clock(s)) < minute(b),
@@ -157,17 +151,5 @@ export function prefill(
       if (ids.every((i) => i >= 0)) m.slots = [...new Set(ids)].sort();
     }
   }
-  // An exact hourly cadence can suggest slots only when every time lands
-  // in a configured window. Never round an unmatched time into a nearby meal.
-  const hours = Number(m.interval.match(/^(?:every\s*|q)?(\d+)\s*(?:hours?|hrs?|h)$/i)?.[1]);
-  const daily = hours >= 6 && 24 % hours === 0 ? 24 / hours : 0;
-  if (!m.slots.length && m.startTime && daily) {
-    const slots = Array.from({ length: daily }, (_, i) => {
-      const at = (minute(m.startTime) + 60 * hours * i) % 1440;
-      return times.findIndex(([a, b]) => at >= minute(a) && at < minute(b));
-    });
-    if (!slots.includes(-1) && new Set(slots).size === daily) m.slots = slots.sort();
-  }
-
-  return m;
+  return asDraft(m);
 }

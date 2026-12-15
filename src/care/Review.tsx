@@ -4,8 +4,8 @@ import { Camera } from "./Camera";
 import { useState, useEffect, useRef } from "react";
 import { StageArt } from "../patient2";
 import { Ic } from "../art";
-import { type Rx, periods, medicine, prescription, review, type Drug } from "./model";
-import { useCare, Check, Badge, stamp, describe } from "./common";
+import { type Rx, periods, emptyReview, asDraft, forEditor, prescription, review, type ReviewItem } from "./model";
+import { useCare, Check, Badge, stamp } from "./common";
 import { Packet } from "./Packet";
 import { amount } from "./prefill";
 import { DrugFields } from "./Manage";
@@ -294,7 +294,7 @@ export function Upload() {
                 <>
                   <Check
                     label={t(
-                      "Fictional data only. I agree to send the image to Gemini and use online medicine lookup.",
+                      "I agree to send the image to Gemini and use online medicine lookup.",
                     )}
                     value={ok}
                     set={agree}
@@ -367,22 +367,20 @@ export function Upload() {
 export function Review() {
   const { db, r, p, c, t, save, back, go } = useCare(),
     x = db.rx.find((y) => y.id === r.id)!;
-  const [items, set] = useState(x.items),
+  const [items, set] = useState(() => x.items.map(forEditor)),
     [reason, explain] = useState(""),
     [reject, toggle] = useState(false);
   const can =
     (r.role === "pharmacist" || (c && p.links.includes(c.id))) &&
     !["Approved", "Rejected"].includes(x.status);
-  const summary = (m: Drug) =>
+  const summary = (m: ReviewItem) =>
     [
-      describe(m, t),
-      m.slots.map((i) => t(periods[i])).join(", "),
+      m.name, m.dose, [m.quantity,m.form && t(m.form)].filter(Boolean).join(" "),
+      m.food && t(m.food), m.frequency,
+      m.slots?.map((i) => t(periods[i])).join(", "),
       [m.start, m.startTime].filter(Boolean).join(" "),
-      m.interval,
-      m.days + " " + t("days"),
-    ]
-      .filter(Boolean)
-      .join(" · ");
+      m.interval, m.days && m.days + " " + t("days"), m.instructions,
+    ].filter(Boolean).join(" · ");
   const [deleting, setDeleting] = useState(false);
   function deletePrescription(removeDoses: boolean) {
     let deleted = false;
@@ -467,12 +465,15 @@ export function Review() {
   }
   function action(state: string) {
     if (!can) return;
-    const changed = JSON.stringify(items) !== JSON.stringify(x.original);
+    const drafts = items.map(asDraft);
+    const changed = JSON.stringify(drafts) !== JSON.stringify(x.original);
+    // Symbols are app decoration. Assign one only when activating the schedule.
+    const scheduledItems = items.map((m,i) => m.style < 0 ? {...m,style:i%5} : m);
     const updated = review(
       x,
       state === "Save" ? (changed ? "Changes made" : "Under review") : state,
       by.trim() || t("Pharmacist / Doctor"),
-      items,
+      state === "Approved" ? scheduledItems : drafts,
       reason,
     );
     let committed = false;
@@ -490,10 +491,10 @@ export function Review() {
       }
       committed = true;
       b.rx[index] = updated;
-      if (state === "Approved") b.meds.push(...items);
+      if (state === "Approved") b.meds.push(...scheduledItems);
     });
     if (!committed || !saved) return;
-    if (state === "Approved" && db.prefs.enabled) void prepareNarration(items, db.prefs.voice);
+    if (state === "Approved" && db.prefs.enabled) void prepareNarration(scheduledItems, db.prefs.voice);
     if (state === "Save") {
       back();
     } else {
@@ -587,7 +588,7 @@ export function Review() {
                       </button>
                     </section>
                   ))}
-                  <button type="button" onClick={() => set([...items, medicine(p.id)])}>
+                  <button type="button" onClick={() => set([...items, emptyReview(p.id)])}>
                     ＋ {t("Add medicine")}
                   </button>
                 </>
@@ -666,7 +667,7 @@ export function Review() {
             <>
               <h2>{t("Details")}</h2>
               {x.items.map((m) => {
-                const active = db.meds.find((y) => y.pid === m.pid && y.id === m.id) ?? m;
+                const active = db.meds.find((y) => y.pid === m.pid && y.id === m.id) ?? forEditor(m);
                 return (
                   <section key={m.id}>
                     <div className="row wrap">

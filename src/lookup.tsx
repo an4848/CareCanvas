@@ -113,7 +113,7 @@ export function MedicineLookup(){
   return <Phone><div className="h-full overflow-y-auto px-4 pt-5 pb-8 space-y-4">
     <div className="flex items-center gap-3"><IconBtn n="left" tone="secondary" label="Back to cabinet" size={48} onClick={()=>go('cabinet')}/><div className="flex-1"><h1 className="font-semibold text-xl">Medicine lookup</h1><p className="text-xs">Caregiver / pharmacist prototype</p></div><Companion s={48} wave={false}/></div>
     <form onSubmit={submit} className="rounded-[28px] bg-white p-4 shadow-sm space-y-3">
-      <p className="text-sm">Upload a fictional demo prescription or use de-identified sample text. All results require professional review.</p>
+      <p className="text-sm">Remove patient identifiers before uploading. All results require professional review.</p>
       <label htmlFor="rx-photo" className="block font-semibold text-sm">Prescription image (JPG or PNG)</label>
       <input ref={photoInput} id="rx-photo" type="file" accept="image/jpeg,image/png" disabled={busy} className="w-full text-sm"
         onChange={e=>choosePhoto(e.target.files?.[0]||null)}/>
@@ -122,7 +122,7 @@ export function MedicineLookup(){
         <button type="button" disabled={busy} className="text-sm underline" onClick={clearPhoto}>Remove photo</button>
         <label className="flex items-start gap-2 text-xs">
           <input type="checkbox" className="mt-1" checked={fictional} disabled={busy} onChange={e=>{setFictional(e.target.checked);setReviewed(false);setLookupResult(null);}}/>
-          <span>This is a fictional demo image with no real patient identifiers. I agree to send the full image to Google Gemini.</span>
+          <span>I agree to send the full image to Google Gemini.</span>
         </label>
         <button type="button" className={`${button} bg-[#194C3D] text-white w-full text-sm`} disabled={busy||!fictional} onClick={readPhoto}>
           {reading?'Reading prescription…':'Read prescription with Gemini'}

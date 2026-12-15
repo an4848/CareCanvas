@@ -86,14 +86,41 @@ export const lastDay = (m: Drug) => {
   d.setDate(d.getDate() + Number(m.days) - 1);
   return date(d);
 };
-export type Event = { status: string; at: number; by: string; reason: string; items: Drug[] };
+// Pending prescriptions may lack any clinical field. Keep empty strings
+// and checkbox arrays confined to the React editing boundary.
+const reviewKeys = ['name','dose','quantity','frequency','interval','startTime','form',
+  'food','instructions','days','start','slots','style'] as const;
+type ReviewKey = typeof reviewKeys[number];
+export type ReviewItem = Omit<Drug,ReviewKey> & {[K in ReviewKey]: Drug[K] | null};
+export function asDraft(m: Drug): ReviewItem {
+  const out: ReviewItem = {...m};
+  for (const k of reviewKeys) {
+    const v = m[k];
+    if (v == null || (typeof v === 'string' && !v.trim()) ||
+        (Array.isArray(v) && !v.length) || (k === 'style' && v === -1)) Object.assign(out,{[k]:null});
+  }
+  return out;
+}
+export function forEditor(m: ReviewItem): Drug {
+  const out = {...m};
+  for (const k of reviewKeys) {
+    if (out[k] == null) Object.assign(out,{[k]:k === 'slots' ? [] : k === 'style' ? -1 : ''});
+  }
+  return out as Drug;
+}
+export function emptyReview(pid: string): Drug {
+  const row: ReviewItem = medicine(pid);
+  for (const key of reviewKeys) Object.assign(row,{[key]:null});
+  return forEditor(row);
+}
+export type Event = { status: string; at: number; by: string; reason: string; items: ReviewItem[] };
 export type Rx = {
   id: string;
   pid: string;
   image: string;
   raw: string;
-  original: Drug[];
-  items: Drug[];
+  original: ReviewItem[];
+  items: ReviewItem[];
   events: Event[];
   status: string;
   at: number;
@@ -102,7 +129,7 @@ export function review(
   r: Rx,
   status: string,
   by: string,
-  items: Drug[],
+  items: ReviewItem[],
   reason = "",
   at = Date.now(),
 ): Rx {
@@ -112,7 +139,7 @@ export function prescription(
   pid: string,
   image: string,
   raw: string,
-  items: Drug[],
+  items: ReviewItem[],
   by: string,
   at = Date.now(),
 ): Rx {

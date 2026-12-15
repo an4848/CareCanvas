@@ -150,7 +150,7 @@ No prescriptions|कोई पर्चा नहीं|சீட்டுகள
 Waiting for human approval|समीक्षक की मंज़ूरी का इंतज़ार है|மனித ஒப்புதலுக்காக காத்திருக்கிறது
 Take a photo|फ़ोटो लें|படம் எடுக்கவும்
 Choose image|तस्वीर चुनें|படம் தேர்ந்தெடுக்கவும்
-Fictional data only. I agree to send the image to Gemini and use online medicine lookup.|सिर्फ़ काल्पनिक डेटा है। मैं Gemini को तस्वीर भेजने और ऑनलाइन दवा खोजने के लिए सहमत हूँ।|கற்பனைத் தகவல்கள் மட்டும். படத்தை Gemini க்கு அனுப்பவும் இணையத்தில் மருந்தைத் தேடவும் ஒப்புக்கொள்கிறேன்.
+I agree to send the image to Gemini and use online medicine lookup.|मैं Gemini को तस्वीर भेजने और ऑनलाइन दवा खोजने के लिए सहमत हूँ।|படத்தை Gemini க்கு அனுப்பவும் இணையத்தில் மருந்தைத் தேடவும் ஒப்புக்கொள்கிறேன்.
 Check the transcript|पढ़ा गया पाठ जाँचें|உரையைச் சரிபார்க்கவும்
 I checked the transcript|मैंने पाठ जाँच लिया है|உரையைச் சரிபார்த்தேன்
 Could not process. Check the image, API keys and servers, then retry.|तस्वीर, API कुंजी और सर्वर जाँचकर फिर प्रयास करें।|படம், API விசை மற்றும் சேவையகங்களைச் சரிபார்த்து மீண்டும் முயலவும்.
