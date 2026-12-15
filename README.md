@@ -1,12 +1,11 @@
 # CareCanvas
 
-**[Open the live demo](https://carecanvas-1.onrender.com/)** · [Try the demo](#try-the-demo) · [Run locally](#run-locally) · [Deploy on Render](#deploy-on-render)
+**[Open the live demo](https://carecanvas-1.onrender.com/)** 
 
+Demo Link: https://carecanvas-1.onrender.com/
 CareCanvas turns a prescription into a visual, spoken medicine routine. It is designed for people who find written instructions difficult to follow, including older adults and people with limited reading skills.
 
 A caregiver or reviewer checks the extracted details before they appear in the patient's schedule. The patient can then recognize a medicine by its packet, watch an animation and replay instructions in English, Hindi or Tamil.
-
-> **Hackathon prototype.** Use fictional prescriptions and demo profiles only. OCR can misread handwriting, and online packet images can be incorrect. Do not use this prototype to make treatment decisions.
 
 ## Try the demo
 
