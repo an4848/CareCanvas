@@ -1,7 +1,8 @@
+import { playNarration, stopNarration } from "./audio";
 import { createContext, useContext } from "react";
 import { amount, displayAmount } from "./prefill";
 import { Ic } from "../art";
-import { type DB, type Profile, type Drug, periods } from "./model";
+import { type DB, type Profile, type Drug, periods, read } from "./model";
 import { translate } from "./languages";
 export type Route = {
   page: string;
@@ -17,7 +18,7 @@ type Session = {
   c: Profile;
   r: Route;
   d: Date;
-  save: (fn: (db: DB) => void) => void;
+  save: (fn: (db: DB) => void) => boolean;
   go: (page: string, options?: Partial<Route>) => void;
   back: () => void;
   home: () => void;
@@ -120,10 +121,38 @@ export function describe(m: Drug, t: (s: string) => string, spoken = false) {
     .filter(Boolean)
     .join(" · ");
 }
-export function speech(db: DB, message: string, test = false) {
+export function speech(db: DB, message: string, test = false, patient = false) {
+  stopNarration();
   const { voice, speed, enabled } = db.prefs;
   if (!enabled && !test) return;
-  if (!window.speechSynthesis) return alert(translate(db.prefs.lang, "Voice unavailable"));
+  if (test) {
+    const language = ['en','hi','ta'][voice];
+    if (language) {
+      // Existing caregiver and patient settings both use test=true. No UI changes.
+      const valid = () => { const prefs = read().prefs; return prefs.voice === voice && prefs.speed === speed && prefs.enabled === enabled; };
+      void playNarration({kind:'preview', language}, speed, valid, () => {
+        console.warn('[CareCanvas] Voice preview fell back to browser speech');
+        browserSpeech(db, message, patient);
+
+      });
+      return;
+    }
+  }
+  const language = ['en','hi','ta'][voice];
+  const fixed = ['Contact not added yet','Undo confirmation?','Outside the scheduled time. Record as already taken?','Well done! All medicines completed.','No medicines','No alerts','Choose again','Delete and keep medicines','Delete prescription?'];
+  if (patient && language && fixed.some(k=>translate(voice,k) === message)) {
+    void playNarration({kind:'prompt',language,text:message},speed,()=>read().prefs.enabled,()=>browserSpeech(db,message,patient));
+    return;
+  }
+  browserSpeech(db, message, patient);
+}
+function browserSpeech(db: DB, message: string, patient: boolean) {
+  const {voice, speed} = db.prefs;
+  if (!window.speechSynthesis) {
+    if (patient) window.dispatchEvent(new Event("patient-speech-error"));
+    else alert(translate(db.prefs.lang, "Voice unavailable"));
+    return;
+  }
   const u = new SpeechSynthesisUtterance(message);
   u.lang = ["en-IN", "hi-IN", "ta-IN"][voice];
   u.rate = speed;

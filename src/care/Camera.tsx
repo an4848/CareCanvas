@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Ic } from "../art";
 import { useCare } from "./common";
 
-export function Camera({ pick }: { pick: (file: File) => void }) {
+export function Camera({ pick, selfie = false }: { pick: (file: File) => void; selfie?: boolean }) {
   const { t } = useCare();
   const [open, setOpen] = useState(false),
     [ready, setReady] = useState(false),
@@ -18,7 +18,7 @@ export function Camera({ pick }: { pick: (file: File) => void }) {
         if (!navigator.mediaDevices?.getUserMedia) throw Error();
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
-            facingMode: { ideal: "environment" },
+            facingMode: { ideal: selfie ? "user" : "environment" },
             width: { ideal: 1920 },
             height: { ideal: 1080 },
           },
@@ -46,7 +46,7 @@ export function Camera({ pick }: { pick: (file: File) => void }) {
       stop();
       window.removeEventListener("pagehide", close);
     };
-  }, [open]);
+  }, [open, selfie]);
   function capture() {
     const v = video.current;
     if (!v?.videoWidth) return;

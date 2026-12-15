@@ -1,3 +1,5 @@
+import { speakMedicine, speakSchedule, localLine } from "./narration";
+import { stopNarration } from "./audio";
 import { useState, useEffect, useCallback } from "react";
 import { Packet } from "./Packet";
 import { amount, displayAmount } from "./prefill";
@@ -92,19 +94,7 @@ export function Patient() {
         <Icon
           n="speaker"
           label={t("Listen")}
-          click={() =>
-            say(
-              periods
-                .map((x, s) =>
-                  [
-                    v(x),
-                    windowLabel(p, s),
-                    ...scheduled(db, p, d, s).map((m) => m.name + " " + v(status(db, p, m, s, d))),
-                  ].join(", "),
-                )
-                .join(". "),
-            )
-          }
+          click={() => speakSchedule(db, p)}
         />
 
         {call("cross", p.hospital)}
@@ -375,18 +365,11 @@ export function Period() {
     m = all.find((x) => x.id === id);
   const done = (x: Drug) => status(db, p, x, s, d).startsWith("Taken");
   function listen(x: Drug) {
-    const state = status(db, p, x, s, d);
-    say(
-      [
-        v(periods[s]),
-        windowLabel(p, s),
-        v(state),
-        state === "Due now" ? v("Scheduled dose") : "",
-        describe(x, v, true),
-      ]
-        .filter(Boolean)
-        .join(". "),
-    );
+    const fallback = () => {
+      const state = status(db, p, x, s, new Date());
+      say([v(periods[s]),windowLabel(p,s),localLine(x,state,db.prefs.voice,true)].join(". "));
+    };
+    speakMedicine(db, p, x, s, fallback);
   }
   useEffect(() => {
     if (win) {
@@ -396,6 +379,8 @@ export function Period() {
   }, [win]);
   const [ask, confirmAction] = useState("");
   function record(x: Drug) {
+    stopNarration();
+    window.speechSynthesis?.cancel();
     const undo = done(x),
       at = new Date(),
       key = [p.id, date(at), s].join("/");
@@ -450,17 +435,7 @@ export function Period() {
           click={() =>
             m
               ? listen(m)
-              : say(
-                  all.length
-                    ? v(periods[s]) +
-                        ". " +
-                        windowLabel(p, s) +
-                        ". " +
-                        all
-                          .map((x) => describe(x, v, true) + " " + v(status(db, p, x, s, d)))
-                          .join(". ")
-                    : v("No medicines"),
-                )
+              : all.length ? speakSchedule(db, p, s) : say(v("No medicines"))
           }
         />
       </div>

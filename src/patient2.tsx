@@ -153,10 +153,14 @@ export function Story() {
   };
   useEffect(() => {
     if (!playing) return;
-    say(phrase(), lang);
-    if (k === "confirm" || k === "done") { setPlaying(false); return; }
-    const t = setTimeout(() => setI((x) => Math.min(x + 1, kinds.length - 1)), 4800);
-    return () => clearTimeout(t);
+    let active = true;
+    const finish = () => {
+      if (!active) return;
+      if (k === "confirm" || k === "done") setPlaying(false);
+      else setI(x => Math.min(x+1,kinds.length-1));
+    };
+    say(phrase(),lang,finish,()=>{if(active) setPlaying(false);});
+    return () => { active=false; hush(); };
   }, [playing, i, lang]);
   const bg = { morning: "#F9E5B4", afternoon: "#DAEAF5", clock: "#DAEAF5", night: "#E4DEF2" }[slot];
   const key = `${m.id}-${slot}`;
@@ -262,7 +266,7 @@ export function Voice() {
   useEffect(() => () => { timers.current.forEach(clearTimeout); hush(); }, []);
   const play = (text: string) => {
     timers.current.forEach(clearTimeout); setSt("loading");
-    timers.current = [window.setTimeout(() => { setSt("playing"); say(text, lang); }, 900), window.setTimeout(() => setSt("completed"), 900 + 5200 / spd)];
+    setSt("playing"); say(text,lang,()=>setSt("completed"),()=>setSt("failed"));
   };
   const topics: [string, string, string][] = [["cabinet", "next", "next"], ["shield", "s1", "approved"], ["camera", "cabinet", "packaging"], ["clock", "journey", "schedule"], ["help", "help", "help"]];
   const speaking = st === "playing";

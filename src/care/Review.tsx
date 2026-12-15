@@ -1,3 +1,4 @@
+import { prepareNarration } from "./narration";
 import { PhotoPicker } from "./PhotoPicker";
 import { Camera } from "./Camera";
 import { useState, useEffect, useRef } from "react";
@@ -475,7 +476,7 @@ export function Review() {
       reason,
     );
     let committed = false;
-    save((b) => {
+    const saved = save((b) => {
       const index = b.rx.findIndex((y) => y.id === x.id);
       if (
         index < 0 ||
@@ -491,7 +492,8 @@ export function Review() {
       b.rx[index] = updated;
       if (state === "Approved") b.meds.push(...items);
     });
-    if (!committed) return;
+    if (!committed || !saved) return;
+    if (state === "Approved" && db.prefs.enabled) void prepareNarration(items, db.prefs.voice);
     if (state === "Save") {
       back();
     } else {

@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { handleNarration, narrationStatus } from './narration.mjs';
 import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { lookup, validateOCR, approvedImages } from './lookup.mjs';
@@ -8,6 +9,8 @@ let busy=false;
 const send=(res,status,body)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(body));};
 http.createServer(async(req,res)=>{
   if(req.method==='GET'&&req.url==='/api/health') return send(res,200,{ok:true,gemini_configured:!!process.env.GEMINI_API_KEY,images_configured:!!process.env.SERPER_API_KEY && process.env.SERPER_ENABLED !== 'false',ddgs_fallback:true});
+  if(req.method==='GET'&&req.url==='/api/narration/status') return send(res,200,narrationStatus());
+  if(req.url==='/api/narration/speech') return handleNarration(req,res,send);
   const imageRequest=req.url==='/api/medicines/images';
   if(req.method!=='POST'||!imageRequest&&req.url!=='/api/medicines/lookup') return send(res,404,{error:'Not found'});
   if(!req.headers['content-type']?.startsWith('application/json')) return send(res,415,{error:'Expected application/json'});

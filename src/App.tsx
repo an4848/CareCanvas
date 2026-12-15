@@ -1,3 +1,4 @@
+import { playNarration, stopNarration } from "./care/audio";
 import { useState, useEffect } from "react";
 import { photo } from "./care/api";
 import Studio from "./Studio";
@@ -34,7 +35,7 @@ export default function App() {
 function Care() {
   const [db, set] = useState(read),
     [d, clock] = useState(new Date()),
-    [stack, nav] = useState<Route[]>([{ page: "roles" }]),
+    [stack, nav] = useState<Route[]>(() => location.search.includes("voicecheck") ? [{page:"roles"},{page:"settings"}] : [{page:"roles"}]),
     [intro, start] = useState(true);
   const r = stack.at(-1)!,
     p = db.patients.find((x) => x.id === r.pid)!,
@@ -56,6 +57,10 @@ function Care() {
     notify(next, new Date());
     try {
       localStorage.setItem(key, JSON.stringify(next));
+      if (next.prefs.enabled !== db.prefs.enabled || next.prefs.voice !== db.prefs.voice || next.prefs.speed !== db.prefs.speed) {
+        stopNarration();
+        window.speechSynthesis?.cancel();
+      }
       set(next);
       for (const patient of [...db.patients, ...db.carers])
         if (![...next.patients, ...next.carers].some((y) => y.id === patient.id))
@@ -77,7 +82,7 @@ function Care() {
     const timer = setTimeout(() => start(false), 3000),
       tick = setInterval(() => clock(new Date()), 10000);
     function sync(e: StorageEvent) {
-      if (e.key === key) set(read());
+      if (e.key === key) { stopNarration(); window.speechSynthesis?.cancel(); set(read()); }
     }
     window.addEventListener("storage", sync);
     return () => {
@@ -98,6 +103,7 @@ function Care() {
   }, [d]);
   useEffect(() => {
     window.scrollTo(0, 0);
+    stopNarration();
     window.speechSynthesis?.cancel();
     document.querySelector("main")?.focus({ preventScroll: true });
   }, [stack, intro]);
@@ -214,6 +220,12 @@ function Roles() {
 function Settings() {
   const { db, save, t } = useCare(),
     a = db.prefs;
+  const [result, setResult] = useState('Voice V4 · Ready to test');
+  useEffect(() => {
+    const update = (event: Event) => setResult((event as CustomEvent<string>).detail);
+    window.addEventListener('voice-result',update);
+    return () => window.removeEventListener('voice-result',update);
+  }, []);
   const change = (changes: Partial<typeof a>) => save((x) => Object.assign(x.prefs, changes));
   return (
     <>
@@ -250,6 +262,7 @@ function Settings() {
           label={t("Spoken instructions")}
           set={(enabled) => {
             change({ enabled });
+            stopNarration();
             window.speechSynthesis?.cancel();
           }}
         />
@@ -267,6 +280,12 @@ function Settings() {
         <button onClick={() => speech(db, translate(a.voice, "Welcome") + " CareCanvas", true)}>
           {t("Test voice")}
         </button>
+        <button onClick={() => {
+          const language = ['en','hi','ta'][a.voice];
+          void playNarration({kind:'example',language},a.speed,()=>read().prefs.voice===a.voice,
+            ()=>setResult(previous=>previous+' · Example unavailable'));
+        }}>Test medicine wording</button>
+        <p role="status" style={{fontWeight:700,overflowWrap:"anywhere",whiteSpace:"normal"}}>{result}</p>
       </section>
       <section>
         <h2>{t("General")}</h2>

@@ -1,3 +1,4 @@
+import { playNarration, stopNarration } from './care/audio';
 import { createContext, useContext } from "react";
 import type { LookupResult } from "./lookupTypes";
 export type Lang = "en" | "hi" | "mr" | "ta";
@@ -38,6 +39,14 @@ export function nextDose(taken: Record<string, boolean>, now: Slot) {
 
 const BCP = { en: "en-IN", hi: "hi-IN", mr: "mr-IN", ta: "ta-IN" };
 export function say(text: string, lang: Lang, onEnd?: () => void, onFail?: () => void) {
+  stopNarration();
+  if (lang !== 'mr' && Object.values(TXT[lang]).includes(text)) {
+    void playNarration({kind:'prompt',language:lang,text},1,()=>true,()=>localSay(text,lang,onEnd,onFail),onEnd);
+    return;
+  }
+  localSay(text,lang,onEnd,onFail);
+}
+function localSay(text:string,lang:Lang,onEnd?:()=>void,onFail?:()=>void) {
   try {
     const s = window.speechSynthesis;
     if (!s) { onFail?.(); return; }
@@ -49,7 +58,7 @@ export function say(text: string, lang: Lang, onEnd?: () => void, onFail?: () =>
     s.speak(u);
   } catch { onFail?.(); }
 }
-export const hush = () => { try { window.speechSynthesis?.cancel(); } catch { /* noop */ } };
+export const hush = () => { stopNarration(); try { window.speechSynthesis?.cancel(); } catch { /* noop */ } };
 
 export const TXT: Record<Lang, Record<string, string>> = {
   en: {
